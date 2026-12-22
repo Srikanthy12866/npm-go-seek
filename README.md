@@ -6,6 +6,9 @@ Go-Seek is a JavaScript library for collecting operating-system and hardware inf
 > **Runtime:** Node.js 20+ / Electron main process  
 > **Platforms:** Windows, Linux and macOS (individual fields depend on OS, hardware, drivers and permissions).
 
+## Note to Users:
+Go-Seek uses system build-in APIs and some parameters are are OS dependant. If any parameters are missing and sources are already present, please share the parameter name, OS , hardware details to srikanthy12866@gmail.com to verify the bug/issue.
+
 ## Installation
 
 ```bash
