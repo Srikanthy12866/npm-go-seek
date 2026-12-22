@@ -1,0 +1,90 @@
+import * as si from "systeminformation";
+import { asErrorInfo } from "./errors.js";
+
+const collectors = {
+  system: () => si.osInfo(),
+  cpu: () => si.cpu(),
+  memory: () => si.mem(),
+  motherboard: () => si.baseboard(),
+  bios: () => si.bios(),
+  gpu: () => si.graphics(),
+  disks: async () => ({
+    layout: await si.diskLayout(),
+    filesystems: await si.fsSize()
+  }),
+  network: () => si.networkInterfaces(),
+  usb: () => si.usb(),
+  pci: () => si.pci()
+};
+
+export const AVAILABLE_SECTIONS = Object.freeze(Object.keys(collectors));
+
+export async function collectSection(name) {
+  const collector = collectors[name];
+  if (!collector) throw new TypeError(`Unknown Go-Seek section: ${name}`);
+  return collector();
+}
+
+export async function collectSnapshot({ sections = AVAILABLE_SECTIONS } = {}) {
+  const selected = [...new Set(sections)];
+  const results = await Promise.allSettled(selected.map(collectSection));
+  const snapshot = {};
+
+  selected.forEach((name, index) => {
+    const result = results[index];
+    snapshot[name] = result.status === "fulfilled"
+      ? { available: true, data: result.value }
+      : asErrorInfo(result.reason);
+  });
+
+  return {
+    ...snapshot,
+    metadata: {
+      collectedAt: new Date().toISOString(),
+      runtime: "node",
+      platform: process.platform,
+      architecture: process.arch
+    }
+  };
+}
+
+export async function collectMetrics() {
+  const tasks = {
+    cpu: () => si.currentLoad(),
+    memory: () => si.mem(),
+    cpuFrequency: () => si.cpuCurrentSpeed(),
+    cpuTemperature: () => si.cpuTemperature(),
+    diskIO: () => si.disksIO(),
+    network: () => si.networkStats()
+  };
+
+  const names = Object.keys(tasks);
+  const results = await Promise.allSettled(names.map((name) => tasks[name]()));
+  const metrics = {};
+
+  names.forEach((name, index) => {
+    const result = results[index];
+    metrics[name] = result.status === "fulfilled"
+      ? { available: true, data: result.value }
+      : asErrorInfo(result.reason);
+  });
+
+  return {
+    ...metrics,
+    metadata: { collectedAt: new Date().toISOString() }
+  };
+}
+
+export async function getCapabilities() {
+  return {
+    runtime: process.versions?.electron ? "electron" : "node",
+    platform: process.platform,
+    architecture: process.arch,
+    sections: AVAILABLE_SECTIONS,
+    metrics: ["cpu", "memory", "cpuFrequency", "cpuTemperature", "diskIO", "network"],
+    notes: [
+      "Availability depends on operating system, permissions, drivers and hardware.",
+      "Some temperature, GPU and device fields may be unavailable."
+    ]
+  };
+}

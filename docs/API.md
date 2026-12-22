@@ -1,0 +1,35 @@
+# API reference
+
+## createGoSeek()
+
+Returns a new host collector client.
+
+## getSnapshot({ sections? })
+
+Collects requested sections concurrently. Each section is returned as `{ available, data }` or `{ available: false, error }`. Defaults to all supported sections.
+
+## Individual collectors
+
+`getSystemInfo`, `getCpuInfo`, `getMemoryInfo`, `getMotherboardInfo`, `getBiosInfo`, `getGpuInfo`, `getDiskInfo`, `getNetworkInfo`, `getUsbDevices`, and `getPciDevices` return the underlying `systeminformation` result for that collector.
+
+## getMetrics()
+
+Collects current CPU load, memory, CPU frequency, CPU temperature, disk I/O and network statistics. Each group has an availability envelope.
+
+## startMonitoring({ interval = 2000 })
+
+Starts periodic metrics collection and returns an EventEmitter-like monitor:
+- `metrics`: emitted with each metrics result.
+- `error`: emitted for unexpected monitor errors.
+- `started`: emitted when started.
+- `stopped`: emitted when stopped.
+
+Minimum interval: 500 ms. Call `monitor.stop()` to stop.
+
+## getCapabilities()
+
+Returns runtime, platform, architecture and collector names. Capabilities indicate what the library attempts to collect; they do not guarantee hardware or permission availability.
+
+## dispose()
+
+Stops monitors and prevents further calls on that instance.
