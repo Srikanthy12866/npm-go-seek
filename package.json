@@ -43,5 +43,13 @@
     "tsup": "^8.5.0",
     "typescript": "^5.7.0",
     "vitest": "^3.0.0"
-  }
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Srikanthy12866/npm-go-seek.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Srikanthy12866/npm-go-seek/issues"
+  },
+  "homepage": "https://github.com/Srikanthy12866/npm-go-seek#readme"
 }
