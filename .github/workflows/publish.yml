@@ -1,4 +1,4 @@
-name: Publish Go-Seek to npm
+name: Publish Go-Seek to npm with Trusted Publishing
 
 on:
   push:
@@ -32,5 +32,5 @@ jobs:
       - name: Build package
         run: npm run build
 
-      - name: Publish to npm with provenance
-        run: npm publish --provenance --access public
+      - name: Publish to npm
+        run: npm publish
