@@ -2,19 +2,19 @@
 
 Go-Seek is a JavaScript library for collecting operating-system and hardware information from Node.js and Electron applications, with a limited browser adapter.
 
-> **Release:** \`0.1.0\`  
+> **Release:** `0.1.0`  
 > **Runtime:** Node.js 20+ / Electron main process  
 > **Platforms:** Windows, Linux and macOS (individual fields depend on OS, hardware, drivers and permissions).
 
 ## Installation
 
-\`\`\`bash
+```bash
 npm install go-seek
-\`\`\`
+```
 
 ## Quick start — Node.js / Electron main process
 
-\`\`\`js
+```js
 import { createGoSeek } from "go-seek";
 
 const goSeek = createGoSeek();
@@ -31,7 +31,7 @@ try {
 } finally {
   goSeek.dispose();
 }
-\`\`\`
+```
 
 Use Go-Seek in Node.js or in the Electron main/utility process. Do not enable Node integration in an Electron renderer to access host information.
 
@@ -39,399 +39,399 @@ Use Go-Seek in Node.js or in the Electron main/utility process. Do not enable No
 
 # API reference
 
-This section documents the fields returned by each public Go-Seek function in release \`0.1.0\`.
+This section documents the fields returned by each public Go-Seek function in release `0.1.0`.
 
 ## Important notes about returned data
 
-- The Node.js collectors return the underlying data from \`systeminformation\` v6. Go-Seek does not currently rename or normalize those collector fields.
-- The field lists below describe fields the underlying collector can return. A field can be absent, empty, \`null\`, or use a default value when the operating system, hardware, driver, permissions, or optional tooling does not provide it.
-- Unless noted otherwise, individual \`get...\` methods return the raw collector result. \`getSnapshot()\` and \`getMetrics()\` wrap each result in an availability envelope.
+- The Node.js collectors return the underlying data from `systeminformation` v6. Go-Seek does not currently rename or normalize those collector fields.
+- The field lists below describe fields the underlying collector can return. A field can be absent, empty, `null`, or use a default value when the operating system, hardware, driver, permissions, or optional tooling does not provide it.
+- Unless noted otherwise, individual `get...` methods return the raw collector result. `getSnapshot()` and `getMetrics()` wrap each result in an availability envelope.
 - Byte values are bytes unless stated otherwise. CPU speeds are GHz; GPU VRAM is MB; temperatures are Celsius; network adapter speed is Mbit/s.
-- These tables describe the current implementation, not every function available in the underlying \`systeminformation\` package.
+- These tables describe the current implementation, not every function available in the underlying `systeminformation` package.
 
 ## 1. Static system information
 
-### \`getSystemInfo()\`
+### `getSystemInfo()`
 
-Calls \`systeminformation.osInfo()\`. This method returns operating-system information; it does **not** return the machine manufacturer/model from \`systeminformation.system()\`.
-
-| Field | Type | Description |
-|---|---|---|
-| \`platform\` | string | Operating-system platform identifier, such as \`linux\`, \`darwin\`, or \`win32\`. |
-| \`distro\` | string | Distribution or OS product name, such as Ubuntu, Fedora, macOS, or Windows. |
-| \`release\` | string | OS release/version. |
-| \`codename\` | string | OS release codename, when available. |
-| \`kernel\` | string | Kernel release. |
-| \`arch\` | string | OS architecture, such as \`x64\` or \`arm64\`. |
-| \`hostname\` | string | Machine hostname. |
-| \`fqdn\` | string | Fully qualified domain name. |
-| \`codepage\` | string | OS code page / build-related value, depending on platform. |
-| \`logofile\` | string | OS logo identifier, where available. |
-| \`serial\` | string | OS/host serial identifier, where supported. Treat as sensitive. |
-| \`build\` | string | OS build identifier. |
-| \`servicepack\` | string | Windows service-pack value, where applicable. |
-| \`uefi\` | boolean | Whether the OS booted using UEFI, where detectable. |
-| \`hypervisor\` | string | Hyper-V detection information on supported Windows systems. |
-| \`remoteSession\` | boolean | Indicates a remote Windows session, where available. |
-| \`displayServer\` | string | Display server/session type, where available. |
-| \`awake\` | boolean | Whether the system is fully awake, where supported. |
-| \`hwAcceleration\` | string[] | Available hardware-acceleration / compute layers, where supported. |
-
-### \`getCpuInfo()\`
-
-Calls \`systeminformation.cpu()\`.
+Calls `systeminformation.osInfo()`. This method returns operating-system information; it does **not** return the machine manufacturer/model from `systeminformation.system()`.
 
 | Field | Type | Description |
 |---|---|---|
-| \`manufacturer\` | string | CPU manufacturer, for example Intel or AMD. |
-| \`brand\` | string | CPU brand/model name. |
-| \`vendor\` | string | CPU vendor identifier. |
-| \`family\` | string | CPU family identifier. |
-| \`model\` | string | CPU model identifier. |
-| \`stepping\` | string | CPU stepping identifier. |
-| \`revision\` | string | CPU revision, where available. |
-| \`voltage\` | string / number | CPU voltage, where supported. |
-| \`speed\` | number | Reported CPU speed in GHz. |
-| \`speedMin\` | number | Minimum CPU speed in GHz, where available. |
-| \`speedMax\` | number | Maximum CPU speed in GHz, where available. |
-| \`governor\` | string | CPU frequency governor, mainly on Linux. |
-| \`cores\` | number | Logical CPU core count. |
-| \`physicalCores\` | number | Physical core count. |
-| \`performanceCores\` | number | Performance-core count on supported hybrid CPUs. |
-| \`efficiencyCores\` | number | Efficiency-core count on supported hybrid CPUs. |
-| \`processors\` | number | Processor/package count. |
-| \`socket\` | string | CPU socket type, where detectable. |
-| \`flags\` | string | CPU instruction/feature flags. |
-| \`virtualization\` | boolean | Whether CPU virtualization support is detected. |
-| \`cache\` | object | CPU cache sizes. |
-| \`cache.l1d\` | number | L1 data cache size in bytes. |
-| \`cache.l1i\` | number | L1 instruction cache size in bytes. |
-| \`cache.l2\` | number | L2 cache size in bytes. |
-| \`cache.l3\` | number | L3 cache size in bytes. |
+| `platform` | string | Operating-system platform identifier, such as `linux`, `darwin`, or `win32`. |
+| `distro` | string | Distribution or OS product name, such as Ubuntu, Fedora, macOS, or Windows. |
+| `release` | string | OS release/version. |
+| `codename` | string | OS release codename, when available. |
+| `kernel` | string | Kernel release. |
+| `arch` | string | OS architecture, such as `x64` or `arm64`. |
+| `hostname` | string | Machine hostname. |
+| `fqdn` | string | Fully qualified domain name. |
+| `codepage` | string | OS code page / build-related value, depending on platform. |
+| `logofile` | string | OS logo identifier, where available. |
+| `serial` | string | OS/host serial identifier, where supported. Treat as sensitive. |
+| `build` | string | OS build identifier. |
+| `servicepack` | string | Windows service-pack value, where applicable. |
+| `uefi` | boolean | Whether the OS booted using UEFI, where detectable. |
+| `hypervisor` | string | Hyper-V detection information on supported Windows systems. |
+| `remoteSession` | boolean | Indicates a remote Windows session, where available. |
+| `displayServer` | string | Display server/session type, where available. |
+| `awake` | boolean | Whether the system is fully awake, where supported. |
+| `hwAcceleration` | string[] | Available hardware-acceleration / compute layers, where supported. |
 
-### \`getMemoryInfo()\`
+### `getCpuInfo()`
 
-Calls \`systeminformation.mem()\`. This reports system-wide memory usage; it does **not** currently return individual RAM/DIMM module details.
+Calls `systeminformation.cpu()`.
 
 | Field | Type | Description |
 |---|---|---|
-| \`total\` | number | Total physical memory in bytes. |
-| \`free\` | number | Currently free memory in bytes. |
-| \`used\` | number | Memory reported as used, in bytes. |
-| \`active\` | number | Actively used memory in bytes. |
-| \`available\` | number | Memory estimated to be available to applications, in bytes. |
-| \`buffcache\` | number | Buffer/cache memory in bytes, where supported. |
-| \`buffers\` | number | Buffer memory in bytes, where supported. |
-| \`cached\` | number | Cached memory in bytes, where supported. |
-| \`slab\` | number | Kernel slab memory in bytes, where supported. |
-| \`reclaimable\` | number | Reclaimable memory in bytes, where supported. |
-| \`writeback\` | number | Memory currently being written back, where supported. |
-| \`dirty\` | number | Dirty memory, where supported. |
-| \`swaptotal\` | number | Total swap space in bytes. |
-| \`swapused\` | number | Used swap space in bytes. |
-| \`swapfree\` | number | Free swap space in bytes. |
+| `manufacturer` | string | CPU manufacturer, for example Intel or AMD. |
+| `brand` | string | CPU brand/model name. |
+| `vendor` | string | CPU vendor identifier. |
+| `family` | string | CPU family identifier. |
+| `model` | string | CPU model identifier. |
+| `stepping` | string | CPU stepping identifier. |
+| `revision` | string | CPU revision, where available. |
+| `voltage` | string / number | CPU voltage, where supported. |
+| `speed` | number | Reported CPU speed in GHz. |
+| `speedMin` | number | Minimum CPU speed in GHz, where available. |
+| `speedMax` | number | Maximum CPU speed in GHz, where available. |
+| `governor` | string | CPU frequency governor, mainly on Linux. |
+| `cores` | number | Logical CPU core count. |
+| `physicalCores` | number | Physical core count. |
+| `performanceCores` | number | Performance-core count on supported hybrid CPUs. |
+| `efficiencyCores` | number | Efficiency-core count on supported hybrid CPUs. |
+| `processors` | number | Processor/package count. |
+| `socket` | string | CPU socket type, where detectable. |
+| `flags` | string | CPU instruction/feature flags. |
+| `virtualization` | boolean | Whether CPU virtualization support is detected. |
+| `cache` | object | CPU cache sizes. |
+| `cache.l1d` | number | L1 data cache size in bytes. |
+| `cache.l1i` | number | L1 instruction cache size in bytes. |
+| `cache.l2` | number | L2 cache size in bytes. |
+| `cache.l3` | number | L3 cache size in bytes. |
 
-### \`getMotherboardInfo()\`
+### `getMemoryInfo()`
 
-Calls \`systeminformation.baseboard()\`.
-
-| Field | Type | Description |
-|---|---|---|
-| \`manufacturer\` | string | Motherboard/baseboard manufacturer. |
-| \`model\` | string | Motherboard model/product name. |
-| \`version\` | string | Board version. |
-| \`serial\` | string | Board serial number, if available. Treat as sensitive. |
-| \`assetTag\` | string | Asset tag, if available. |
-| \`memMax\` | number | Maximum supported memory capacity in bytes, where available. |
-| \`memSlots\` | number | Number of memory slots, where available. |
-
-### \`getBiosInfo()\`
-
-Calls \`systeminformation.bios()\`.
+Calls `systeminformation.mem()`. This reports system-wide memory usage; it does **not** currently return individual RAM/DIMM module details.
 
 | Field | Type | Description |
 |---|---|---|
-| \`vendor\` | string | BIOS/firmware vendor. |
-| \`version\` | string | BIOS/firmware version. |
-| \`releaseDate\` | string | BIOS release date, where available. |
-| \`revision\` | string | BIOS revision, where available. |
-| \`serial\` | string | BIOS serial value, where available. Treat as sensitive. |
-| \`language\` | string | BIOS language, where supported. |
-| \`features\` | string[] | BIOS/firmware feature list, where supported. |
-| \`iBridge\` | object | Apple iBridge/security-chip information, on supported Mac systems. |
+| `total` | number | Total physical memory in bytes. |
+| `free` | number | Currently free memory in bytes. |
+| `used` | number | Memory reported as used, in bytes. |
+| `active` | number | Actively used memory in bytes. |
+| `available` | number | Memory estimated to be available to applications, in bytes. |
+| `buffcache` | number | Buffer/cache memory in bytes, where supported. |
+| `buffers` | number | Buffer memory in bytes, where supported. |
+| `cached` | number | Cached memory in bytes, where supported. |
+| `slab` | number | Kernel slab memory in bytes, where supported. |
+| `reclaimable` | number | Reclaimable memory in bytes, where supported. |
+| `writeback` | number | Memory currently being written back, where supported. |
+| `dirty` | number | Dirty memory, where supported. |
+| `swaptotal` | number | Total swap space in bytes. |
+| `swapused` | number | Used swap space in bytes. |
+| `swapfree` | number | Free swap space in bytes. |
 
-### \`getGpuInfo()\`
+### `getMotherboardInfo()`
 
-Calls the legacy-compatible \`systeminformation.graphics()\` function. In systeminformation v6, \`graphics()\` is deprecated but remains as a compatibility wrapper returning an object with \`controllers\` and \`displays\` arrays. The v6 replacements are \`gpu()\` and \`displays()\`; Go-Seek 0.1.0 has not yet switched to those separate calls.
-
-**Controller fields — \`controllers[]\`:**
-
-| Field | Type | Description |
-|---|---|---|
-| \`vendor\` | string | GPU/chip vendor. |
-| \`subVendor\` | string | GPU subsystem vendor, where available. |
-| \`vendorId\` | string | Vendor identifier, where available. |
-| \`model\` | string | Graphics controller model. |
-| \`name\` | string | GPU name, where supplied by optional tooling. |
-| \`deviceId\` | string | GPU device identifier, where available. |
-| \`subDeviceId\` | string | Subsystem device identifier, where available. |
-| \`bus\` | string | Bus type, such as PCIe or built-in. |
-| \`busAddress\` | string | PCI bus address, where available. |
-| \`pciBus\` | string | PCI bus identifier from optional tooling, where available. |
-| \`pciID\` | string | PCI identifier, where supplied by the platform collector. |
-| \`vram\` | number | Video memory size in MB; may be \`null\` for shared-memory GPUs. |
-| \`vramDynamic\` | boolean | Whether graphics memory is dynamically allocated/shared. |
-| \`memoryTotal\` | number | GPU memory total, where optional tooling reports it. |
-| \`memoryUsed\` | number | GPU memory in use, where optional tooling reports it. |
-| \`memoryFree\` | number | GPU memory free, where optional tooling reports it. |
-| \`utilizationGpu\` | number | GPU utilization, where supported by driver/tooling. |
-| \`utilizationMemory\` | number | GPU memory utilization, where supported. |
-| \`temperatureGpu\` | number | GPU temperature in Celsius, where supported. |
-| \`temperatureMemory\` | number | GPU memory temperature in Celsius, where supported. |
-| \`fanSpeed\` | number | GPU fan speed, where optional tooling reports it. |
-| \`powerDraw\` | number | GPU power draw, where supported. |
-| \`powerLimit\` | number | GPU power limit, where supported. |
-| \`clockCore\` | number | GPU core clock, where supported. |
-| \`clockMemory\` | number | GPU memory clock, where supported. |
-| \`driverVersion\` | string | Graphics driver version, where available. |
-| \`external\` | boolean | Whether the GPU is external, on supported macOS systems. |
-| \`cores\` | number | GPU core count, on supported Apple silicon systems. |
-| \`metalVersion\` | string | Metal version, on supported macOS systems. |
-
-**Display fields — \`displays[]\`:**
+Calls `systeminformation.baseboard()`.
 
 | Field | Type | Description |
 |---|---|---|
-| \`vendor\` | string | Display vendor. |
-| \`vendorId\` | string | Display vendor identifier, where available. |
-| \`deviceName\` | string | OS display-device name, where available. |
-| \`model\` | string | Monitor/display model. |
-| \`productionYear\` | number | Display production year, where available. |
-| \`serial\` | string | Display serial number, where available. Treat as sensitive. |
-| \`displayId\` | string | Display identifier, where available. |
-| \`main\` | boolean | Whether this is the primary display. |
-| \`mirror\` | boolean | Whether the display is mirrored/duplicated, where available. |
-| \`builtin\` | boolean | Whether the display is built into the device. |
-| \`connection\` | string | Connection type, such as HDMI, DisplayPort, or Internal. |
-| \`sizeX\` / \`sizeY\` | number | Physical display dimensions in millimetres. |
-| \`pixelDepth\` | number | Display colour depth in bits. |
-| \`resolutionX\` / \`resolutionY\` | number | Display's reported resolution in pixels. |
-| \`currentResX\` / \`currentResY\` | number | Current resolution in pixels. |
-| \`positionX\` / \`positionY\` | number | Display position in the desktop coordinate space. |
-| \`workAreaResolutionX\` / \`workAreaResolutionY\` | number | Usable work-area resolution, where available. |
-| \`workAreaPositionX\` / \`workAreaPositionY\` | number | Usable work-area origin, where available. |
-| \`currentRefreshRate\` | number | Current display refresh rate, where available. |
-| \`scale\` | number | Display scaling factor, where available. |
-| \`gpu\` | string | GPU model driving this display, on supported platforms. |
-| \`gpuBusAddress\` | string | Bus address of the GPU driving this display, where available. |
+| `manufacturer` | string | Motherboard/baseboard manufacturer. |
+| `model` | string | Motherboard model/product name. |
+| `version` | string | Board version. |
+| `serial` | string | Board serial number, if available. Treat as sensitive. |
+| `assetTag` | string | Asset tag, if available. |
+| `memMax` | number | Maximum supported memory capacity in bytes, where available. |
+| `memSlots` | number | Number of memory slots, where available. |
 
-### \`getDiskInfo()\`
+### `getBiosInfo()`
 
-Combines \`systeminformation.diskLayout()\` and \`systeminformation.fsSize()\`. The returned object has two properties: \`layout\` and \`filesystems\`.
-
-**Physical disk fields — \`layout[]\`:**
+Calls `systeminformation.bios()`.
 
 | Field | Type | Description |
 |---|---|---|
-| \`device\` | string | Physical disk device path/name. |
-| \`type\` | string | Disk type, for example HDD, SSD, or NVMe. |
-| \`name\` | string | Disk model/name. |
-| \`vendor\` | string | Disk manufacturer/vendor, where available. |
-| \`size\` | number | Physical disk capacity in bytes. |
-| \`totalCylinders\` | number | Total cylinders, where reported. |
-| \`totalHeads\` | number | Total heads, where reported. |
-| \`totalTracks\` | number | Total tracks, where reported. |
-| \`totalSectors\` | number | Total sectors, where reported. |
-| \`tracksPerCylinder\` | number | Tracks per cylinder, where reported. |
-| \`sectorsPerTrack\` | number | Sectors per track, where reported. |
-| \`bytesPerSector\` | number | Bytes per sector, where reported. |
-| \`firmwareRevision\` | string | Disk firmware revision. |
-| \`serialNum\` | string | Disk serial number, where available. Treat as sensitive. |
-| \`interfaceType\` | string | Interface type, such as SATA or PCIe. |
-| \`smartStatus\` | string | S.M.A.R.T. status, where supported. |
-| \`temperature\` | number | Disk temperature in Celsius, where supported. |
-| \`smartData\` | object | Raw S.M.A.R.T. data, when supported and available. |
+| `vendor` | string | BIOS/firmware vendor. |
+| `version` | string | BIOS/firmware version. |
+| `releaseDate` | string | BIOS release date, where available. |
+| `revision` | string | BIOS revision, where available. |
+| `serial` | string | BIOS serial value, where available. Treat as sensitive. |
+| `language` | string | BIOS language, where supported. |
+| `features` | string[] | BIOS/firmware feature list, where supported. |
+| `iBridge` | object | Apple iBridge/security-chip information, on supported Mac systems. |
 
-**Mounted filesystem fields — \`filesystems[]\`:**
+### `getGpuInfo()`
+
+Calls the legacy-compatible `systeminformation.graphics()` function. In systeminformation v6, `graphics()` is deprecated but remains as a compatibility wrapper returning an object with `controllers` and `displays` arrays. The v6 replacements are `gpu()` and `displays()`; Go-Seek 0.1.0 has not yet switched to those separate calls.
+
+**Controller fields — `controllers[]`:**
 
 | Field | Type | Description |
 |---|---|---|
-| \`fs\` | string | Filesystem/device name. |
-| \`type\` | string | Filesystem type, such as ext4 or NTFS. |
-| \`size\` | number | Filesystem capacity in bytes. |
-| \`used\` | number | Used space in bytes. |
-| \`available\` | number | Available space in bytes. |
-| \`use\` | number | Percentage of filesystem space used. |
-| \`mount\` | string | Mount point. |
-| \`rw\` | boolean | Whether the filesystem is mounted read/write. |
+| `vendor` | string | GPU/chip vendor. |
+| `subVendor` | string | GPU subsystem vendor, where available. |
+| `vendorId` | string | Vendor identifier, where available. |
+| `model` | string | Graphics controller model. |
+| `name` | string | GPU name, where supplied by optional tooling. |
+| `deviceId` | string | GPU device identifier, where available. |
+| `subDeviceId` | string | Subsystem device identifier, where available. |
+| `bus` | string | Bus type, such as PCIe or built-in. |
+| `busAddress` | string | PCI bus address, where available. |
+| `pciBus` | string | PCI bus identifier from optional tooling, where available. |
+| `pciID` | string | PCI identifier, where supplied by the platform collector. |
+| `vram` | number | Video memory size in MB; may be `null` for shared-memory GPUs. |
+| `vramDynamic` | boolean | Whether graphics memory is dynamically allocated/shared. |
+| `memoryTotal` | number | GPU memory total, where optional tooling reports it. |
+| `memoryUsed` | number | GPU memory in use, where optional tooling reports it. |
+| `memoryFree` | number | GPU memory free, where optional tooling reports it. |
+| `utilizationGpu` | number | GPU utilization, where supported by driver/tooling. |
+| `utilizationMemory` | number | GPU memory utilization, where supported. |
+| `temperatureGpu` | number | GPU temperature in Celsius, where supported. |
+| `temperatureMemory` | number | GPU memory temperature in Celsius, where supported. |
+| `fanSpeed` | number | GPU fan speed, where optional tooling reports it. |
+| `powerDraw` | number | GPU power draw, where supported. |
+| `powerLimit` | number | GPU power limit, where supported. |
+| `clockCore` | number | GPU core clock, where supported. |
+| `clockMemory` | number | GPU memory clock, where supported. |
+| `driverVersion` | string | Graphics driver version, where available. |
+| `external` | boolean | Whether the GPU is external, on supported macOS systems. |
+| `cores` | number | GPU core count, on supported Apple silicon systems. |
+| `metalVersion` | string | Metal version, on supported macOS systems. |
 
-### \`getNetworkInfo()\`
-
-Calls \`systeminformation.networkInterfaces()\`. It returns an array of detected network interfaces.
-
-| Field | Type | Description |
-|---|---|---|
-| \`iface\` | string | Interface identifier. |
-| \`ifaceName\` | string | OS interface name. |
-| \`vendor\` | string | Adapter vendor, where available. |
-| \`model\` | string | Adapter model, where available. |
-| \`default\` | boolean | Whether this is the default interface. |
-| \`ip4\` | string | IPv4 address. |
-| \`ip4subnet\` | string | IPv4 subnet mask. |
-| \`ip6\` | string | IPv6 address. |
-| \`ip6subnet\` | string | IPv6 subnet mask. |
-| \`gateway\` | string | Default gateway for the interface, where available. |
-| \`mac\` | string | MAC address. Treat as sensitive. |
-| \`internal\` | boolean | Whether the interface is internal/loopback. |
-| \`virtual\` | boolean | Whether the interface is virtual. |
-| \`operstate\` | string | Operational state, such as up or down. |
-| \`type\` | string | Interface type, such as wired or wireless. |
-| \`duplex\` | string | Duplex mode, such as full or half. |
-| \`mtu\` | number | Maximum transmission unit in bytes. |
-| \`speed\` | number | Link speed in Mbit/s. |
-| \`dhcp\` | boolean | Whether the IP address is obtained through DHCP, where available. |
-| \`dnsSuffix\` | string | DNS suffix, where available. |
-| \`ieee8021xAuth\` | string | IEEE 802.1X authentication information, where available. |
-| \`ieee8021xState\` | string | IEEE 802.1X state, where available. |
-| \`carrierChanges\` | number | Link carrier up/down change count, where supported. |
-
-### \`getUsbDevices()\`
-
-Calls \`systeminformation.usb()\`. Returns an array of detected USB devices.
+**Display fields — `displays[]`:**
 
 | Field | Type | Description |
 |---|---|---|
-| \`bus\` | number | USB bus number, where available. |
-| \`deviceId\` | number | Device address/ID on the bus, where available. |
-| \`id\` | string | USB vendor:product identifier, where available. |
-| \`name\` | string | Device name/description. |
-| \`type\` | string | Device category, such as hub, keyboard, or mouse. |
-| \`removable\` | boolean / null | Whether the device is removable, where supported. |
-| \`vendor\` | string | Vendor name. |
-| \`manufacturer\` | string | Manufacturer string. |
-| \`maxPower\` | string | Reported maximum power, where available. |
-| \`serialNumber\` | string / null | USB serial number, where available. Treat as sensitive. |
+| `vendor` | string | Display vendor. |
+| `vendorId` | string | Display vendor identifier, where available. |
+| `deviceName` | string | OS display-device name, where available. |
+| `model` | string | Monitor/display model. |
+| `productionYear` | number | Display production year, where available. |
+| `serial` | string | Display serial number, where available. Treat as sensitive. |
+| `displayId` | string | Display identifier, where available. |
+| `main` | boolean | Whether this is the primary display. |
+| `mirror` | boolean | Whether the display is mirrored/duplicated, where available. |
+| `builtin` | boolean | Whether the display is built into the device. |
+| `connection` | string | Connection type, such as HDMI, DisplayPort, or Internal. |
+| `sizeX` / `sizeY` | number | Physical display dimensions in millimetres. |
+| `pixelDepth` | number | Display colour depth in bits. |
+| `resolutionX` / `resolutionY` | number | Display's reported resolution in pixels. |
+| `currentResX` / `currentResY` | number | Current resolution in pixels. |
+| `positionX` / `positionY` | number | Display position in the desktop coordinate space. |
+| `workAreaResolutionX` / `workAreaResolutionY` | number | Usable work-area resolution, where available. |
+| `workAreaPositionX` / `workAreaPositionY` | number | Usable work-area origin, where available. |
+| `currentRefreshRate` | number | Current display refresh rate, where available. |
+| `scale` | number | Display scaling factor, where available. |
+| `gpu` | string | GPU model driving this display, on supported platforms. |
+| `gpuBusAddress` | string | Bus address of the GPU driving this display, where available. |
 
-### \`getPciDevices()\`
+### `getDiskInfo()`
 
-Calls \`systeminformation.pci()\`. Returns an array of detected PCI devices.
+Combines `systeminformation.diskLayout()` and `systeminformation.fsSize()`. The returned object has two properties: `layout` and `filesystems`.
+
+**Physical disk fields — `layout[]`:**
 
 | Field | Type | Description |
 |---|---|---|
-| \`slot\` | string | PCI slot name, where available. |
-| \`bus\` | string | PCI bus address. |
-| \`type\` | string | PCI device class, such as VGA-compatible controller. |
-| \`vendor\` | string | Vendor name, where available. |
-| \`vendorId\` | string | PCI vendor identifier. |
-| \`model\` | string | Device model/name. |
-| \`deviceId\` | string | PCI device identifier. |
-| \`subVendorId\` | string | Subsystem vendor identifier. |
-| \`subDeviceId\` | string | Subsystem device identifier. |
-| \`revision\` | string | PCI revision. |
-| \`driver\` | string | Kernel driver/service in use, where available. |
+| `device` | string | Physical disk device path/name. |
+| `type` | string | Disk type, for example HDD, SSD, or NVMe. |
+| `name` | string | Disk model/name. |
+| `vendor` | string | Disk manufacturer/vendor, where available. |
+| `size` | number | Physical disk capacity in bytes. |
+| `totalCylinders` | number | Total cylinders, where reported. |
+| `totalHeads` | number | Total heads, where reported. |
+| `totalTracks` | number | Total tracks, where reported. |
+| `totalSectors` | number | Total sectors, where reported. |
+| `tracksPerCylinder` | number | Tracks per cylinder, where reported. |
+| `sectorsPerTrack` | number | Sectors per track, where reported. |
+| `bytesPerSector` | number | Bytes per sector, where reported. |
+| `firmwareRevision` | string | Disk firmware revision. |
+| `serialNum` | string | Disk serial number, where available. Treat as sensitive. |
+| `interfaceType` | string | Interface type, such as SATA or PCIe. |
+| `smartStatus` | string | S.M.A.R.T. status, where supported. |
+| `temperature` | number | Disk temperature in Celsius, where supported. |
+| `smartData` | object | Raw S.M.A.R.T. data, when supported and available. |
 
-## 2. Dynamic metrics — \`getMetrics()\`
+**Mounted filesystem fields — `filesystems[]`:**
+
+| Field | Type | Description |
+|---|---|---|
+| `fs` | string | Filesystem/device name. |
+| `type` | string | Filesystem type, such as ext4 or NTFS. |
+| `size` | number | Filesystem capacity in bytes. |
+| `used` | number | Used space in bytes. |
+| `available` | number | Available space in bytes. |
+| `use` | number | Percentage of filesystem space used. |
+| `mount` | string | Mount point. |
+| `rw` | boolean | Whether the filesystem is mounted read/write. |
+
+### `getNetworkInfo()`
+
+Calls `systeminformation.networkInterfaces()`. It returns an array of detected network interfaces.
+
+| Field | Type | Description |
+|---|---|---|
+| `iface` | string | Interface identifier. |
+| `ifaceName` | string | OS interface name. |
+| `vendor` | string | Adapter vendor, where available. |
+| `model` | string | Adapter model, where available. |
+| `default` | boolean | Whether this is the default interface. |
+| `ip4` | string | IPv4 address. |
+| `ip4subnet` | string | IPv4 subnet mask. |
+| `ip6` | string | IPv6 address. |
+| `ip6subnet` | string | IPv6 subnet mask. |
+| `gateway` | string | Default gateway for the interface, where available. |
+| `mac` | string | MAC address. Treat as sensitive. |
+| `internal` | boolean | Whether the interface is internal/loopback. |
+| `virtual` | boolean | Whether the interface is virtual. |
+| `operstate` | string | Operational state, such as up or down. |
+| `type` | string | Interface type, such as wired or wireless. |
+| `duplex` | string | Duplex mode, such as full or half. |
+| `mtu` | number | Maximum transmission unit in bytes. |
+| `speed` | number | Link speed in Mbit/s. |
+| `dhcp` | boolean | Whether the IP address is obtained through DHCP, where available. |
+| `dnsSuffix` | string | DNS suffix, where available. |
+| `ieee8021xAuth` | string | IEEE 802.1X authentication information, where available. |
+| `ieee8021xState` | string | IEEE 802.1X state, where available. |
+| `carrierChanges` | number | Link carrier up/down change count, where supported. |
+
+### `getUsbDevices()`
+
+Calls `systeminformation.usb()`. Returns an array of detected USB devices.
+
+| Field | Type | Description |
+|---|---|---|
+| `bus` | number | USB bus number, where available. |
+| `deviceId` | number | Device address/ID on the bus, where available. |
+| `id` | string | USB vendor:product identifier, where available. |
+| `name` | string | Device name/description. |
+| `type` | string | Device category, such as hub, keyboard, or mouse. |
+| `removable` | boolean / null | Whether the device is removable, where supported. |
+| `vendor` | string | Vendor name. |
+| `manufacturer` | string | Manufacturer string. |
+| `maxPower` | string | Reported maximum power, where available. |
+| `serialNumber` | string / null | USB serial number, where available. Treat as sensitive. |
+
+### `getPciDevices()`
+
+Calls `systeminformation.pci()`. Returns an array of detected PCI devices.
+
+| Field | Type | Description |
+|---|---|---|
+| `slot` | string | PCI slot name, where available. |
+| `bus` | string | PCI bus address. |
+| `type` | string | PCI device class, such as VGA-compatible controller. |
+| `vendor` | string | Vendor name, where available. |
+| `vendorId` | string | PCI vendor identifier. |
+| `model` | string | Device model/name. |
+| `deviceId` | string | PCI device identifier. |
+| `subVendorId` | string | Subsystem vendor identifier. |
+| `subDeviceId` | string | Subsystem device identifier. |
+| `revision` | string | PCI revision. |
+| `driver` | string | Kernel driver/service in use, where available. |
+
+## 2. Dynamic metrics — `getMetrics()`
 
 The current implementation collects six metric groups concurrently. Each group is returned as an availability envelope:
 
-- Success: \`{ available: true, data: <collector result> }\`
-- Failure/unavailable: \`{ available: false, error: "<reason>" }\`
+- Success: `{ available: true, data: <collector result> }`
+- Failure/unavailable: `{ available: false, error: "<reason>" }`
 
-### \`cpu\` — CPU load
+### `cpu` — CPU load
 
-Calls \`systeminformation.currentLoad()\`. In systeminformation v6 this is a deprecated alias for \`cpuCurrentLoad()\`; the returned metric fields are the CPU-load result.
+Calls `systeminformation.currentLoad()`. In systeminformation v6 this is a deprecated alias for `cpuCurrentLoad()`; the returned metric fields are the CPU-load result.
 
 | Field | Type | Description |
 |---|---|---|
-| \`avgLoad\` | number | Average CPU load value. |
-| \`currentLoad\` | number | Total CPU load percentage. |
-| \`currentLoadUser\` | number | User-space CPU load percentage. |
-| \`currentLoadSystem\` | number | System/kernel CPU load percentage. |
-| \`currentLoadNice\` | number | Nice-priority CPU load percentage. |
-| \`currentLoadIdle\` | number | Idle CPU percentage. |
-| \`currentLoadIowait\` | number | I/O-wait percentage, primarily Linux. |
-| \`currentLoadIrq\` | number | Hardware-interrupt CPU percentage. |
-| \`currentLoadSteal\` | number | CPU time stolen by the hypervisor, where available. |
-| \`rawCurrentLoad\` and related \`rawCurrentLoad...\` fields | number | Raw CPU tick/load counters supplied by the collector. |
-| \`cpus[]\` | array | Per-CPU/core load values. |
-| \`cpus[].load\` | number | Total load percentage for that CPU/core. |
-| \`cpus[].loadUser\` / \`loadSystem\` / \`loadNice\` / \`loadIdle\` | number | Per-CPU load breakdown. |
-| \`cpus[].loadIrq\` / \`loadSteal\` / \`loadGuest\` | number | Additional per-CPU load categories, where available. |
-| \`cpus[].rawLoad...\` | number | Raw per-CPU counters, where supplied. |
-| \`cpus[].coreId\` / \`socketId\` | number | Core and socket identifiers, where supplied. |
+| `avgLoad` | number | Average CPU load value. |
+| `currentLoad` | number | Total CPU load percentage. |
+| `currentLoadUser` | number | User-space CPU load percentage. |
+| `currentLoadSystem` | number | System/kernel CPU load percentage. |
+| `currentLoadNice` | number | Nice-priority CPU load percentage. |
+| `currentLoadIdle` | number | Idle CPU percentage. |
+| `currentLoadIowait` | number | I/O-wait percentage, primarily Linux. |
+| `currentLoadIrq` | number | Hardware-interrupt CPU percentage. |
+| `currentLoadSteal` | number | CPU time stolen by the hypervisor, where available. |
+| `rawCurrentLoad` and related `rawCurrentLoad...` fields | number | Raw CPU tick/load counters supplied by the collector. |
+| `cpus[]` | array | Per-CPU/core load values. |
+| `cpus[].load` | number | Total load percentage for that CPU/core. |
+| `cpus[].loadUser` / `loadSystem` / `loadNice` / `loadIdle` | number | Per-CPU load breakdown. |
+| `cpus[].loadIrq` / `loadSteal` / `loadGuest` | number | Additional per-CPU load categories, where available. |
+| `cpus[].rawLoad...` | number | Raw per-CPU counters, where supplied. |
+| `cpus[].coreId` / `socketId` | number | Core and socket identifiers, where supplied. |
 
 Load values are percentages. A single initial sample can reflect CPU time since boot; meaningful interval-based values require repeated calls.
 
-### \`memory\` — memory usage
+### `memory` — memory usage
 
-Calls \`systeminformation.mem()\`. It uses the same fields listed under [getMemoryInfo()](#getmemoryinfo).
+Calls `systeminformation.mem()`. It uses the same fields listed under [getMemoryInfo()](#getmemoryinfo).
 
-### \`cpuFrequency\` — current CPU frequency
+### `cpuFrequency` — current CPU frequency
 
-Calls \`systeminformation.cpuCurrentSpeed()\`.
-
-| Field | Type | Description |
-|---|---|---|
-| \`avg\` | number | Average CPU frequency across cores, in GHz. |
-| \`min\` | number | Minimum current core frequency, in GHz. |
-| \`max\` | number | Maximum current core frequency, in GHz. |
-| \`cores\` | number[] | Current frequency per core, in GHz. |
-
-### \`cpuTemperature\` — CPU temperature
-
-Calls \`systeminformation.cpuTemperature()\`.
+Calls `systeminformation.cpuCurrentSpeed()`.
 
 | Field | Type | Description |
 |---|---|---|
-| \`main\` | number | Main/average CPU temperature in Celsius. |
-| \`cores\` | number[] | Per-core temperatures in Celsius. |
-| \`max\` | number | Highest reported CPU temperature in Celsius. |
-| \`socket\` | number[] | Per-socket temperatures in Celsius, where supported. |
-| \`chipset\` | number | Chipset temperature in Celsius, where supported. |
+| `avg` | number | Average CPU frequency across cores, in GHz. |
+| `min` | number | Minimum current core frequency, in GHz. |
+| `max` | number | Maximum current core frequency, in GHz. |
+| `cores` | number[] | Current frequency per core, in GHz. |
 
-Temperature readings depend on sensors, drivers, optional tools and OS support. macOS may require the optional \`macos-smc\` package on Apple Silicon; temperature values can otherwise be unavailable.
+### `cpuTemperature` — CPU temperature
 
-### \`diskIO\` — disk I/O
-
-Calls \`systeminformation.disksIO()\`.
+Calls `systeminformation.cpuTemperature()`.
 
 | Field | Type | Description |
 |---|---|---|
-| \`rIO\` | number | Total read I/O operations. |
-| \`wIO\` | number | Total write I/O operations. |
-| \`tIO\` | number | Total read + write I/O operations. |
-| \`rIO_sec\` | number / null | Read I/O operations per second (IOPS), not bytes/s. |
-| \`wIO_sec\` | number / null | Write I/O operations per second (IOPS), not bytes/s. |
-| \`tIO_sec\` | number / null | Total I/O operations per second (IOPS). |
-| \`rWaitTime\` | number / null | Read request wait time in milliseconds over the last interval. |
-| \`wWaitTime\` | number / null | Write request wait time in milliseconds over the last interval. |
-| \`tWaitTime\` | number / null | Total request wait time in milliseconds over the last interval. |
-| \`rWaitPercent\` | number | Read request wait-time percentage, where supported. |
-| \`wWaitPercent\` | number | Write request wait-time percentage, where supported. |
-| \`tWaitPercent\` | number | Total request wait-time percentage, where supported. |
-| \`ms\` | number | Measurement interval in milliseconds. |
+| `main` | number | Main/average CPU temperature in Celsius. |
+| `cores` | number[] | Per-core temperatures in Celsius. |
+| `max` | number | Highest reported CPU temperature in Celsius. |
+| `socket` | number[] | Per-socket temperatures in Celsius, where supported. |
+| `chipset` | number | Chipset temperature in Celsius, where supported. |
 
-The first call may return \`null\` for interval-based rate/wait values because there is no previous sample.
+Temperature readings depend on sensors, drivers, optional tools and OS support. macOS may require the optional `macos-smc` package on Apple Silicon; temperature values can otherwise be unavailable.
 
-### \`network\` — network traffic
+### `diskIO` — disk I/O
 
-Calls \`systeminformation.networkStats()\`. The call currently uses the dependency default interface selection (first external interface unless the dependency chooses otherwise).
+Calls `systeminformation.disksIO()`.
 
 | Field | Type | Description |
 |---|---|---|
-| \`iface\` | string | Network interface name. |
-| \`operstate\` | string | Interface operational state. |
-| \`rx_bytes\` | number | Bytes received since boot/counter start. |
-| \`rx_packets\` | number | Packets received. |
-| \`rx_dropped\` | number | Received packets dropped. |
-| \`rx_errors\` | number | Receive errors. |
-| \`tx_bytes\` | number | Bytes transmitted since boot/counter start. |
-| \`tx_packets\` | number | Packets transmitted. |
-| \`tx_dropped\` | number | Transmitted packets dropped. |
-| \`tx_errors\` | number | Transmit errors. |
-| \`rx_sec\` | number / null | Receive throughput in bytes per second. |
-| \`tx_sec\` | number / null | Transmit throughput in bytes per second. |
-| \`ms\` | number | Time interval used to calculate per-second rates. |
+| `rIO` | number | Total read I/O operations. |
+| `wIO` | number | Total write I/O operations. |
+| `tIO` | number | Total read + write I/O operations. |
+| `rIO_sec` | number / null | Read I/O operations per second (IOPS), not bytes/s. |
+| `wIO_sec` | number / null | Write I/O operations per second (IOPS), not bytes/s. |
+| `tIO_sec` | number / null | Total I/O operations per second (IOPS). |
+| `rWaitTime` | number / null | Read request wait time in milliseconds over the last interval. |
+| `wWaitTime` | number / null | Write request wait time in milliseconds over the last interval. |
+| `tWaitTime` | number / null | Total request wait time in milliseconds over the last interval. |
+| `rWaitPercent` | number | Read request wait-time percentage, where supported. |
+| `wWaitPercent` | number | Write request wait-time percentage, where supported. |
+| `tWaitPercent` | number | Total request wait-time percentage, where supported. |
+| `ms` | number | Measurement interval in milliseconds. |
+
+The first call may return `null` for interval-based rate/wait values because there is no previous sample.
+
+### `network` — network traffic
+
+Calls `systeminformation.networkStats()`. The call currently uses the dependency default interface selection (first external interface unless the dependency chooses otherwise).
+
+| Field | Type | Description |
+|---|---|---|
+| `iface` | string | Network interface name. |
+| `operstate` | string | Interface operational state. |
+| `rx_bytes` | number | Bytes received since boot/counter start. |
+| `rx_packets` | number | Packets received. |
+| `rx_dropped` | number | Received packets dropped. |
+| `rx_errors` | number | Receive errors. |
+| `tx_bytes` | number | Bytes transmitted since boot/counter start. |
+| `tx_packets` | number | Packets transmitted. |
+| `tx_dropped` | number | Transmitted packets dropped. |
+| `tx_errors` | number | Transmit errors. |
+| `rx_sec` | number / null | Receive throughput in bytes per second. |
+| `tx_sec` | number / null | Transmit throughput in bytes per second. |
+| `ms` | number | Time interval used to calculate per-second rates. |
 
 Network throughput rates need at least two samples. The first sample can have null rates.
 
@@ -439,11 +439,11 @@ Network throughput rates need at least two samples. The first sample can have nu
 
 | Field | Type | Description |
 |---|---|---|
-| \`metadata.collectedAt\` | string | ISO-8601 timestamp when the metric collection completed. |
+| `metadata.collectedAt` | string | ISO-8601 timestamp when the metric collection completed. |
 
 ---
 
-## 3. Snapshot collection — \`getSnapshot(options?)\`
+## 3. Snapshot collection — `getSnapshot(options?)`
 
 Collects one or more static sections concurrently.
 
@@ -451,38 +451,38 @@ Collects one or more static sections concurrently.
 
 | Parameter | Type | Default | Description |
 |---|---|---|---|
-| \`options.sections\` | string[] | All available sections | Selects sections to collect. |
+| `options.sections` | string[] | All available sections | Selects sections to collect. |
 
 Allowed section names:
 
 | Section name | Data returned by |
 |---|---|
-| \`system\` | \`getSystemInfo()\` |
-| \`cpu\` | \`getCpuInfo()\` |
-| \`memory\` | \`getMemoryInfo()\` |
-| \`motherboard\` | \`getMotherboardInfo()\` |
-| \`bios\` | \`getBiosInfo()\` |
-| \`gpu\` | \`getGpuInfo()\` |
-| \`disks\` | \`getDiskInfo()\` |
-| \`network\` | \`getNetworkInfo()\` |
-| \`usb\` | \`getUsbDevices()\` |
-| \`pci\` | \`getPciDevices()\` |
+| `system` | `getSystemInfo()` |
+| `cpu` | `getCpuInfo()` |
+| `memory` | `getMemoryInfo()` |
+| `motherboard` | `getMotherboardInfo()` |
+| `bios` | `getBiosInfo()` |
+| `gpu` | `getGpuInfo()` |
+| `disks` | `getDiskInfo()` |
+| `network` | `getNetworkInfo()` |
+| `usb` | `getUsbDevices()` |
+| `pci` | `getPciDevices()` |
 
 ### Snapshot response shape
 
 | Field | Type | Description |
 |---|---|---|
-| \`<section>.available\` | boolean | Whether that collector completed successfully. |
-| \`<section>.data\` | object / array | Raw result from the relevant collector, when successful. |
-| \`<section>.error\` | string | Error message, when that collector failed. |
-| \`metadata.collectedAt\` | string | ISO-8601 collection timestamp. |
-| \`metadata.runtime\` | string | Runtime label; \`node\` for this host adapter. |
-| \`metadata.platform\` | string | Node platform identifier, such as \`linux\`, \`win32\`, or \`darwin\`. |
-| \`metadata.architecture\` | string | Node architecture, such as \`x64\` or \`arm64\`. |
+| `<section>.available` | boolean | Whether that collector completed successfully. |
+| `<section>.data` | object / array | Raw result from the relevant collector, when successful. |
+| `<section>.error` | string | Error message, when that collector failed. |
+| `metadata.collectedAt` | string | ISO-8601 collection timestamp. |
+| `metadata.runtime` | string | Runtime label; `node` for this host adapter. |
+| `metadata.platform` | string | Node platform identifier, such as `linux`, `win32`, or `darwin`. |
+| `metadata.architecture` | string | Node architecture, such as `x64` or `arm64`. |
 
 Example:
 
-\`\`\`js
+```js
 const snapshot = await goSeek.getSnapshot({
   sections: ["system", "cpu", "memory"]
 });
@@ -490,54 +490,54 @@ const snapshot = await goSeek.getSnapshot({
 console.log(snapshot.system.data);
 console.log(snapshot.cpu.data);
 console.log(snapshot.metadata);
-\`\`\`
+```
 
 Unknown section names are represented as failed section entries in the snapshot rather than aborting the other selected collectors.
 
-## 4. Capability detection — \`getCapabilities()\`
+## 4. Capability detection — `getCapabilities()`
 
 Returns what the current Node/Electron adapter is configured to collect. It is not a guarantee that every field is supported by the hardware or OS.
 
 | Field | Type | Description |
 |---|---|---|
-| \`runtime\` | string | \`node\` or \`electron\`. |
-| \`platform\` | string | Node platform identifier. |
-| \`architecture\` | string | Node architecture identifier. |
-| \`sections\` | string[] | Available static section names. |
-| \`metrics\` | string[] | Available dynamic metric group names. |
-| \`notes\` | string[] | Runtime/platform availability cautions. |
+| `runtime` | string | `node` or `electron`. |
+| `platform` | string | Node platform identifier. |
+| `architecture` | string | Node architecture identifier. |
+| `sections` | string[] | Available static section names. |
+| `metrics` | string[] | Available dynamic metric group names. |
+| `notes` | string[] | Runtime/platform availability cautions. |
 
-## 5. Monitoring — \`startMonitoring(options?)\`
+## 5. Monitoring — `startMonitoring(options?)`
 
-Starts periodic calls to \`getMetrics()\` and returns a \`GoSeekMonitor\` event emitter.
+Starts periodic calls to `getMetrics()` and returns a `GoSeekMonitor` event emitter.
 
 ### Options
 
 | Parameter | Type | Default | Validation / Description |
 |---|---|---|---|
-| \`interval\` | number | \`2000\` | Polling interval in milliseconds. Must be at least 500 ms. |
+| `interval` | number | `2000` | Polling interval in milliseconds. Must be at least 500 ms. |
 
 ### Monitor properties and methods
 
 | Member | Type | Description |
 |---|---|---|
-| \`running\` | boolean | Read-only flag indicating whether monitoring is active. |
-| \`start()\` | method | Starts the monitor; returns the monitor instance. |
-| \`stop()\` | method | Stops the timer; returns the monitor instance. |
-| \`dispose()\` | method | Stops the monitor and removes all event listeners. |
+| `running` | boolean | Read-only flag indicating whether monitoring is active. |
+| `start()` | method | Starts the monitor; returns the monitor instance. |
+| `stop()` | method | Stops the timer; returns the monitor instance. |
+| `dispose()` | method | Stops the monitor and removes all event listeners. |
 
 ### Monitor events
 
 | Event | Payload | Description |
 |---|---|---|
-| \`metrics\` | Metrics object | Emitted after a successful metrics collection. |
-| \`error\` | Error | Emitted for an unexpected monitoring error. Individual collector failures normally appear inside metric availability envelopes. |
-| \`started\` | \`{ interval: number }\` | Emitted when monitoring starts. |
-| \`stopped\` | none | Emitted when monitoring stops. |
+| `metrics` | Metrics object | Emitted after a successful metrics collection. |
+| `error` | Error | Emitted for an unexpected monitoring error. Individual collector failures normally appear inside metric availability envelopes. |
+| `started` | `{ interval: number }` | Emitted when monitoring starts. |
+| `stopped` | none | Emitted when monitoring stops. |
 
 Example:
 
-\`\`\`js
+```js
 const monitor = goSeek.startMonitoring({ interval: 2000 });
 
 monitor.on("metrics", (metrics) => {
@@ -551,7 +551,7 @@ monitor.on("error", (error) => {
 
 // Stop when no longer needed
 monitor.stop();
-\`\`\`
+```
 
 A collection cycle is skipped if the previous cycle is still running; this prevents overlapping metric requests.
 
@@ -559,8 +559,8 @@ A collection cycle is skipped if the previous cycle is still running; this preve
 
 | Function | Parameters | Return | Description |
 |---|---|---|---|
-| \`stopMonitoring()\` | None | \`undefined\` | Stops all monitors created by this Go-Seek instance. |
-| \`dispose()\` | None | \`undefined\` | Stops monitors and marks this instance disposed. Later API calls on this instance throw an error. |
+| `stopMonitoring()` | None | `undefined` | Stops all monitors created by this Go-Seek instance. |
+| `dispose()` | None | `undefined` | Stops monitors and marks this instance disposed. Later API calls on this instance throw an error. |
 
 ---
 
@@ -568,41 +568,41 @@ A collection cycle is skipped if the previous cycle is still running; this preve
 
 The browser entry point is intentionally limited. Standard web pages cannot read unrestricted host OS or hardware inventory.
 
-\`\`\`js
+```js
 import { createGoSeek } from "go-seek/browser";
 
 const goSeek = createGoSeek();
 const snapshot = await goSeek.getSnapshot();
 console.log(snapshot);
-\`\`\`
+```
 
 ## Browser methods
 
 | Function | Parameters | Description |
 |---|---|---|
-| \`getCapabilities()\` | None | Lists browser-supported sections, unsupported sections and API availability hints. |
-| \`getSnapshot()\` | None | Returns browser-exposed platform, CPU-core-count and approximate memory hints. |
-| \`getSystemInfo()\` | None | Returns the browser platform and user-agent values. |
-| \`getCpuInfo()\` | None | Returns the browser-reported logical core count. |
-| \`getMetrics()\` | None | Returns a note that detailed host metrics are not available through standard browser APIs. |
-| \`dispose()\` | None | No-op lifecycle method for API consistency. |
+| `getCapabilities()` | None | Lists browser-supported sections, unsupported sections and API availability hints. |
+| `getSnapshot()` | None | Returns browser-exposed platform, CPU-core-count and approximate memory hints. |
+| `getSystemInfo()` | None | Returns the browser platform and user-agent values. |
+| `getCpuInfo()` | None | Returns the browser-reported logical core count. |
+| `getMetrics()` | None | Returns a note that detailed host metrics are not available through standard browser APIs. |
+| `dispose()` | None | No-op lifecycle method for API consistency. |
 
 ### Browser response fields
 
 | Location | Field | Type | Description |
 |---|---|---|---|
-| Capabilities | \`runtime\` | string | Always \`browser\`. |
-| Capabilities | \`sections\` | string[] | \`system\` and \`cpu\`. |
-| Capabilities | \`unsupported\` | string[] | \`motherboard\`, \`bios\`, \`gpuInventory\`, \`diskInventory\`, \`usb\`, and \`pci\`. |
-| Capabilities | \`hints.userAgentData\` | boolean | Whether User-Agent Client Hints are present. |
-| Capabilities | \`hints.deviceMemory\` | boolean | Whether approximate device memory is exposed. |
-| Capabilities | \`hints.hardwareConcurrency\` | boolean | Whether logical processor count is exposed. |
-| Snapshot system data | \`platform\` | string / null | Platform hint from User-Agent Client Hints or \`navigator.platform\`. |
-| Snapshot system data | \`userAgent\` | string / null | Browser user-agent string. |
-| Snapshot CPU data | \`logicalCores\` | number / null | Browser-reported logical processor count. |
-| Snapshot memory data | \`approximateDeviceMemoryGB\` | number / null | Approximate device memory in GB, when exposed by the browser. |
-| Snapshot metadata | \`runtime\` | string | Always \`browser\`. |
-| Snapshot metadata | \`collectedAt\` | string | ISO-8601 collection timestamp. |
+| Capabilities | `runtime` | string | Always `browser`. |
+| Capabilities | `sections` | string[] | `system` and `cpu`. |
+| Capabilities | `unsupported` | string[] | `motherboard`, `bios`, `gpuInventory`, `diskInventory`, `usb`, and `pci`. |
+| Capabilities | `hints.userAgentData` | boolean | Whether User-Agent Client Hints are present. |
+| Capabilities | `hints.deviceMemory` | boolean | Whether approximate device memory is exposed. |
+| Capabilities | `hints.hardwareConcurrency` | boolean | Whether logical processor count is exposed. |
+| Snapshot system data | `platform` | string / null | Platform hint from User-Agent Client Hints or `navigator.platform`. |
+| Snapshot system data | `userAgent` | string / null | Browser user-agent string. |
+| Snapshot CPU data | `logicalCores` | number / null | Browser-reported logical processor count. |
+| Snapshot memory data | `approximateDeviceMemoryGB` | number / null | Approximate device memory in GB, when exposed by the browser. |
+| Snapshot metadata | `runtime` | string | Always `browser`. |
+| Snapshot metadata | `collectedAt` | string | ISO-8601 collection timestamp. |
 
 Browser hints are privacy-restricted and may be rounded, unavailable or implementation-dependent. They must not be treated as exact hardware specifications.
 
@@ -610,18 +610,18 @@ Browser hints are privacy-restricted and may be rounded, unavailable or implemen
 
 # Current API coverage and not-yet-exposed data
 
-The underlying \`systeminformation\` dependency supports more functions than Go-Seek currently exposes. These are **not** part of the Go-Seek 0.1.0 public API yet:
+The underlying `systeminformation` dependency supports more functions than Go-Seek currently exposes. These are **not** part of the Go-Seek 0.1.0 public API yet:
 
 | Not-yet-exposed data | Relevant underlying function |
 |---|---|
-| Individual RAM/DIMM module layout | \`memLayout()\` |
-| Additional system product/manufacturer/UUID details | \`system()\` |
-| Chassis information | \`chassis()\` |
-| Battery details | \`battery()\` |
-| Fan speeds | \`fans()\` |
-| NPU / AI accelerator details | \`npu()\` |
-| Separate modern GPU and display APIs | \`gpu()\`, \`displays()\` |
-| Block-device and partition inventory | \`blockDevices()\` |
+| Individual RAM/DIMM module layout | `memLayout()` |
+| Additional system product/manufacturer/UUID details | `system()` |
+| Chassis information | `chassis()` |
+| Battery details | `battery()` |
+| Fan speeds | `fans()` |
+| NPU / AI accelerator details | `npu()` |
+| Separate modern GPU and display APIs | `gpu()`, `displays()` |
+| Block-device and partition inventory | `blockDevices()` |
 | USB/PCI hot-plug event stream | Not implemented by the current Go-Seek API |
 
 Do not assume that a field or feature listed in the underlying dependency is callable through Go-Seek unless it appears in the public method tables above.
@@ -631,13 +631,13 @@ Do not assume that a field or feature listed in the underlying dependency is cal
 - The Node adapter is intended for Windows, Linux and macOS. The dependency supports additional platforms for some functions, but Go-Seek's CI and current package support claims are narrower.
 - Hardware inventory and sensor access varies by operating system, machine vendor, drivers, optional tools and process permissions.
 - GPU load, GPU memory, fan speed and temperatures may require vendor tools or sensor support.
-- On Apple Silicon, some temperature/frequency readings may require the optional \`macos-smc\` package.
+- On Apple Silicon, some temperature/frequency readings may require the optional `macos-smc` package.
 - USB and PCI inventory are platform-dependent; an empty array can mean no detected devices or that the current platform does not provide results.
 - Treat network addresses, MAC addresses, serial numbers, UUIDs and device identifiers as sensitive information.
 
 # Electron security
 
-Use Go-Seek in the Electron main process or a UtilityProcess. Keep \`contextIsolation: true\` and \`nodeIntegration: false\` in the renderer. Expose only narrowly scoped, validated methods through a preload bridge.
+Use Go-Seek in the Electron main process or a UtilityProcess. Keep `contextIsolation: true` and `nodeIntegration: false` in the renderer. Expose only narrowly scoped, validated methods through a preload bridge.
 
 # Privacy and security
 
@@ -645,16 +645,16 @@ Go-Seek collects locally and does not intentionally transmit collected informati
 
 # Development
 
-\`\`\`bash
+```bash
 npm install
 npm test
 npm run build
 npm pack --dry-run
-\`\`\`
+```
 
 # Underlying data documentation
 
-Go-Seek 0.1.0 uses \`systeminformation\` v6 APIs. See the upstream documentation for OS-specific notes and detailed collector behavior:
+Go-Seek 0.1.0 uses `systeminformation` v6 APIs. See the upstream documentation for OS-specific notes and detailed collector behavior:
 
 - [Systeminformation v6 documentation](https://systeminformation.io/v6/)
 - [OS information](https://systeminformation.io/v6/os.html)
