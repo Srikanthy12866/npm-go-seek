@@ -8,7 +8,10 @@ const collectors = {
   memory: () => si.mem(),
   motherboard: () => si.baseboard(),
   bios: () => si.bios(),
-  gpu: () => si.graphics(),
+  gpu: async () => {
+    const [controllers, displays] = await Promise.all([si.gpu(), si.displays()]);
+    return { controllers, displays };
+  },
   disks: async () => ({
     layout: await si.diskLayout(),
     filesystems: await si.fsSize()
@@ -55,7 +58,7 @@ export async function collectSnapshot({ sections = AVAILABLE_SECTIONS } = {}) {
 export async function collectMetrics() {
   /** @type {Record<string, () => Promise<unknown>>} */
   const tasks = {
-    cpu: () => si.currentLoad(),
+    cpu: () => si.cpuCurrentLoad(),
     memory: () => si.mem(),
     cpuFrequency: () => si.cpuCurrentSpeed(),
     cpuTemperature: () => si.cpuTemperature(),

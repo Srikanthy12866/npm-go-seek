@@ -18,26 +18,41 @@ const execFileAsync = promisify(execFile);
 function runInteractive(command, args, timeout) {
   return new Promise((resolve, reject) => {
     const child = spawn(command, args, { stdio: "inherit" });
+    const emitter = /** @type {{ once: (event: string, listener: (...args: any[]) => void) => unknown }} */ (
+      /** @type {unknown} */ (child)
+    );
+    let settled = false;
+
+    /** @param {Error} error */
+    const fail = (error) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      reject(error);
+    };
+
     const timer = setTimeout(() => {
       child.kill("SIGTERM");
-      reject(new Error(`Command timed out after ${timeout}ms`));
+      fail(new Error(`Command timed out after ${timeout}ms`));
     }, timeout);
     timer.unref?.();
 
-    child.once("error", (err) => {
-      clearTimeout(timer);
-      reject(err);
+    emitter.once("error", (/** @type {Error} */ err) => {
+      fail(err);
     });
-    child.once("close", (code) => {
-      clearTimeout(timer);
-      if (code === 0) resolve();
-      else {
-        const err = /** @type {Error & { code?: number }} */ (
-          new Error(`${command} exited with code ${code}`)
-        );
-        err.code = code ?? undefined;
-        reject(err);
+    emitter.once("close", (/** @type {number | null} */ code) => {
+      if (settled) return;
+      if (code === 0) {
+        settled = true;
+        clearTimeout(timer);
+        resolve();
+        return;
       }
+      const err = /** @type {Error & { code?: number }} */ (
+        new Error(`${command} exited with code ${code}`)
+      );
+      err.code = code ?? undefined;
+      fail(err);
     });
   });
 }

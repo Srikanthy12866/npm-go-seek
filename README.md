@@ -2,7 +2,7 @@
 
 Go-Seek is a JavaScript library for collecting operating-system and hardware information from Node.js and Electron applications, with a limited browser adapter.
 
-> **Release:** `0.1.3`  
+> **Release:** `v1.0.0`  
 > **Runtime:** Node.js 20+ / Electron main process  
 > **Platforms:** Windows, Linux and macOS (individual fields depend on OS, hardware, drivers and permissions).
 
@@ -42,7 +42,7 @@ Use Go-Seek in Node.js or in the Electron main/utility process. Do not enable No
 
 # API reference
 
-This section documents the fields returned by each public Go-Seek function in release `0.1.0`.
+This section documents the fields returned by each public Go-Seek function in release `0.1.3`.
 
 ## Important notes about returned data
 
@@ -165,7 +165,7 @@ Calls `systeminformation.bios()`.
 
 ### `getGpuInfo()`
 
-Calls the legacy-compatible `systeminformation.graphics()` function. In systeminformation v6, `graphics()` is deprecated but remains as a compatibility wrapper returning an object with `controllers` and `displays` arrays. The v6 replacements are `gpu()` and `displays()`; Go-Seek 0.1.0 has not yet switched to those separate calls.
+Calls `systeminformation.gpu()` and `systeminformation.displays()` concurrently and returns `{ controllers, displays }` (preserving the legacy shape without using the deprecated `graphics()` wrapper).
 
 **Controller fields — `controllers[]`:**
 
@@ -342,7 +342,7 @@ The current implementation collects six metric groups concurrently. Each group i
 
 ### `cpu` — CPU load
 
-Calls `systeminformation.currentLoad()`. In systeminformation v6 this is a deprecated alias for `cpuCurrentLoad()`; the returned metric fields are the CPU-load result.
+Calls `systeminformation.cpuCurrentLoad()`.
 
 | Field | Type | Description |
 |---|---|---|
@@ -769,7 +769,7 @@ Browser hints are privacy-restricted and may be rounded, unavailable or implemen
 
 # Current API coverage and not-yet-exposed data
 
-The underlying `systeminformation` dependency supports more functions than Go-Seek currently exposes. These are **not** part of the Go-Seek 0.1.0 public API yet:
+The underlying `systeminformation` dependency supports more functions than Go-Seek currently exposes. These are **not** part of the Go-Seek `0.1.3` public API yet:
 
 | Not-yet-exposed data | Relevant underlying function |
 |---|---|
@@ -779,7 +779,6 @@ The underlying `systeminformation` dependency supports more functions than Go-Se
 | Battery details | `battery()` |
 | Fan speeds | `fans()` |
 | NPU / AI accelerator details | `npu()` |
-| Separate modern GPU and display APIs | `gpu()`, `displays()` |
 | Block-device and partition inventory | `blockDevices()` |
 | USB/PCI hot-plug event stream | Not implemented by the current Go-Seek API |
 
@@ -823,7 +822,7 @@ npm pack --dry-run
 
 # Underlying data documentation
 
-Go-Seek 0.1.0 uses `systeminformation` v6 APIs. See the upstream documentation for OS-specific notes and detailed collector behavior:
+Go-Seek `0.1.3` uses `systeminformation` v6 APIs. See the upstream documentation for OS-specific notes and detailed collector behavior:
 
 - [Systeminformation v6 documentation](https://systeminformation.io/v6/)
 - [OS information](https://systeminformation.io/v6/os.html)

@@ -37,7 +37,7 @@
     "prepublishOnly": "npm test && npm run build"
   },
   "dependencies": {
-    "systeminformation": "^6.0.0"
+    "systeminformation": "^6.3.1"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",

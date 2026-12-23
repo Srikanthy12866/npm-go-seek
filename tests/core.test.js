@@ -6,13 +6,14 @@ const siMock = vi.hoisted(() => ({
   mem: vi.fn(),
   baseboard: vi.fn(),
   bios: vi.fn(),
-  graphics: vi.fn(),
+  gpu: vi.fn(),
+  displays: vi.fn(),
   diskLayout: vi.fn(),
   fsSize: vi.fn(),
   networkInterfaces: vi.fn(),
   usb: vi.fn(),
   pci: vi.fn(),
-  currentLoad: vi.fn(),
+  cpuCurrentLoad: vi.fn(),
   cpuCurrentSpeed: vi.fn(),
   cpuTemperature: vi.fn(),
   disksIO: vi.fn(),
@@ -50,13 +51,14 @@ describe("Go-Seek public API", () => {
     siMock.mem.mockResolvedValue({ total: 16_000, free: 8_000 });
     siMock.baseboard.mockResolvedValue({ manufacturer: "TestBoard" });
     siMock.bios.mockResolvedValue({ vendor: "TestBIOS", version: "1.0" });
-    siMock.graphics.mockResolvedValue({ controllers: [], displays: [] });
+    siMock.gpu.mockResolvedValue([]);
+    siMock.displays.mockResolvedValue([]);
     siMock.diskLayout.mockResolvedValue([{ device: "/dev/sda" }]);
     siMock.fsSize.mockResolvedValue([{ fs: "/dev/sda1", mount: "/" }]);
     siMock.networkInterfaces.mockResolvedValue([{ iface: "eth0" }]);
     siMock.usb.mockResolvedValue([{ name: "Keyboard" }]);
     siMock.pci.mockResolvedValue([{ type: "VGA" }]);
-    siMock.currentLoad.mockResolvedValue({ currentLoad: 12.5 });
+    siMock.cpuCurrentLoad.mockResolvedValue({ currentLoad: 12.5 });
     siMock.cpuCurrentSpeed.mockResolvedValue({ avg: 3.2 });
     siMock.cpuTemperature.mockResolvedValue({ main: 45 });
     siMock.disksIO.mockResolvedValue({ rIO: 100, wIO: 50 });
