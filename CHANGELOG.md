@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.3 (Unreleased)
+## 0.1.3
 
 > [!TIP]
 > **New:** Opt-in elevated hardware, firmware, and system snapshot collection via native OS permission prompts (`getElevatedSnapshot()`), with zero new npm dependencies.
