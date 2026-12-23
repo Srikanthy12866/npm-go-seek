@@ -499,11 +499,25 @@ Unknown section names are represented as failed section entries in the snapshot 
 
 ## 3a. Opt-in elevated snapshot — `getElevatedSnapshot(options?)`
 
+> [!TIP]
+> **NEW:** Opt-in elevated hardware, firmware, and system snapshot collection using native OS permission prompts, with zero new npm dependencies.
+
 Some hardware, firmware, and sensor fields (such as BIOS/motherboard serial numbers, DIMM details, or CPU thermal zones) require administrator/root privileges on desktop OSes. Go-Seek **never** requests elevated permissions during `npm install`, on import, or during normal collector calls.
 
 `getElevatedSnapshot(options?)` provides an explicit, opt-in way to ask the user for one-time access using the operating system's native elevation prompt. Results are cached in memory per requested section set so you can fetch static inventory once without prompting again.
 
-> **Important:** Even with elevated privileges, some fields (especially thermal sensors inside VMs/containers or unsupported hardware) can still be unavailable. Not supported in browsers.
+```diff
++ NEW API:    goSeek.getElevatedSnapshot(options?)
++ NEW API:    goSeek.clearElevatedCache()
++ NEW EXPORT: ELEVATED_SECTIONS
++ NEW FIELD:  capabilities.elevatedSnapshot
++ NEW FIELD:  metadata.elevated (always true on elevated snapshots)
++ NEW TYPE:   ElevatedSnapshotOptions
++ NEW CODES:  GoSeekError -> "PERMISSION_DENIED" | "UNSUPPORTED_PLATFORM" | "ELEVATED_COLLECTION_FAILED"
+```
+
+> [!IMPORTANT]
+> Even with elevated privileges, some fields (especially thermal sensors inside VMs/containers or unsupported hardware) can still be unavailable. Not supported in browsers.
 
 ### Input options
 
@@ -546,6 +560,50 @@ Uses the same availability envelope as `getSnapshot()`:
 | `metadata.platform` | string | `win32`, `darwin`, or `linux`. |
 | `metadata.architecture` | string | Node architecture, such as `x64` or `arm64`. |
 | `metadata.elevated` | boolean | Always `true` for elevated snapshots. |
+
+### Accessible parameters by elevated section
+
+```diff
++ system       Windows: caption, version, buildNumber, osArchitecture, hostname, manufacturer, model, lastBootUpTime
++              Linux:   /etc/os-release key/values + uname
++              macOS:   sw_vers key/values + model
++
++ bios         Windows: Manufacturer, Name, SMBIOSBIOSVersion, SerialNumber, ReleaseDate
++              Linux:   bios_vendor, bios_version, bios_date, bios_release
++              macOS:   SPHardwareDataType JSON
++
++ motherboard  Windows: Manufacturer, Product, Version, SerialNumber
++              Linux:   board_vendor, board_name, board_version, board_serial, board_asset_tag, product_name, product_serial, product_uuid
++              macOS:   SPHardwareDataType JSON
++
++ cpu          Windows: Name, Manufacturer, NumberOfCores, NumberOfLogicalProcessors, MaxClockSpeed, CurrentClockSpeed, ProcessorId
++              Linux:   /proc/cpuinfo
++              macOS:   brand, physicalCores, logicalCores
++
++ memory       Windows: Manufacturer, PartNumber, SerialNumber, Capacity, Speed, DeviceLocator
++              Linux:   dmidecode -t memory (fallback: /proc/meminfo)
++              macOS:   SPMemoryDataType JSON
++
++ gpu          Windows: Name, AdapterCompatibility, DriverVersion, AdapterRAM, VideoProcessor, Status
++              Linux:   lspci -mm (VGA/3D/Display)
++              macOS:   SPDisplaysDataType JSON
++
++ disks        Windows: Model, Manufacturer, SerialNumber, Size, InterfaceType, MediaType
++              Linux:   lsblk -J (NAME, SIZE, MODEL, SERIAL, TYPE, MOUNTPOINT, TRAN) or /proc/partitions
++              macOS:   SPStorageDataType JSON
++
++ usb          Windows: FriendlyName, Manufacturer, InstanceId, Status
++              Linux:   lsusb
++              macOS:   SPUSBDataType JSON
++
++ pci          Windows: FriendlyName, Class, Manufacturer, InstanceId, Status
++              Linux:   lspci -mm
++              macOS:   SPPCIDataType JSON
++
++ thermal      Windows: instanceName, temperatureC
++              Linux:   /sys/class/thermal/thermal_zone* type/temp
++              macOS:   powermetrics --samplers thermal (best-effort)
+```
 
 ### Error codes (`GoSeekError`)
 
@@ -747,7 +805,8 @@ Go-Seek collects locally and does not intentionally transmit collected informati
 
 # Disclaimer and responsible use
 
-Go-Seek is provided **"as is"**, without warranty of any kind, express or implied. Please use this package responsibly and only on systems where you have explicit authorization from the owner or administrator.
+> [!WARNING]
+> Go-Seek is provided **"as is"**, without warranty of any kind, express or implied. Please use this package responsibly and only on systems where you have explicit authorization from the owner or administrator.
 
 - **Use responsibly:** Obtain clear user consent before collecting hardware, firmware, network, or identifying information—especially before invoking `getElevatedSnapshot()`.
 - **No liability:** Neither Go-Seek nor its author/maintainers are responsible or liable for any misuse, data exposure, security issues, system instability, permission changes, or any direct or indirect damages or activities arising from the use of this package.
