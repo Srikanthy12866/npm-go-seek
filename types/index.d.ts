@@ -4,6 +4,15 @@ export interface GoSeekOptions {
   sections?: string[];
 }
 
+export interface ElevatedSnapshotOptions {
+  sections?: string[];
+  confirm?: () => boolean | Promise<boolean>;
+  reason?: string;
+  timeout?: number;
+  cache?: boolean;
+  forceRefresh?: boolean;
+}
+
 export interface MonitoringOptions {
   interval?: number;
 }
@@ -25,11 +34,13 @@ export interface GoSeekSnapshot {
   network?: SectionResult;
   usb?: SectionResult;
   pci?: SectionResult;
+  thermal?: SectionResult;
   metadata?: {
     collectedAt: string;
     runtime: string;
     platform: string;
     architecture: string;
+    elevated?: boolean;
   };
 }
 
@@ -52,12 +63,16 @@ export class GoSeek {
   getUsbDevices(): Promise<unknown>;
   getPciDevices(): Promise<unknown>;
   getSnapshot(options?: GoSeekOptions): Promise<GoSeekSnapshot>;
+  getElevatedSnapshot(options?: ElevatedSnapshotOptions): Promise<GoSeekSnapshot>;
+  clearElevatedCache(): void;
   getMetrics(): Promise<Record<string, unknown>>;
   getCapabilities(): Promise<Record<string, unknown>>;
   startMonitoring(options?: MonitoringOptions): GoSeekMonitor;
   stopMonitoring(): void;
   dispose(): void;
 }
+
+export const ELEVATED_SECTIONS: readonly string[];
 
 export class GoSeekError extends Error {
   code: string;

@@ -82,9 +82,11 @@ export async function getCapabilities() {
     architecture: process.arch,
     sections: AVAILABLE_SECTIONS,
     metrics: ["cpu", "memory", "cpuFrequency", "cpuTemperature", "diskIO", "network"],
+    elevatedSnapshot: process.platform === "win32" || process.platform === "darwin" || process.platform === "linux",
     notes: [
       "Availability depends on operating system, permissions, drivers and hardware.",
-      "Some temperature, GPU and device fields may be unavailable."
+      "Some temperature, GPU and device fields may be unavailable.",
+      "Use getElevatedSnapshot() to opt in to a one-time OS permission prompt for restricted firmware/hardware fields."
     ]
   };
 }

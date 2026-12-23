@@ -497,6 +497,102 @@ console.log(snapshot.metadata);
 
 Unknown section names are represented as failed section entries in the snapshot rather than aborting the other selected collectors.
 
+## 3a. Opt-in elevated snapshot — `getElevatedSnapshot(options?)`
+
+Some hardware, firmware, and sensor fields (such as BIOS/motherboard serial numbers, DIMM details, or CPU thermal zones) require administrator/root privileges on desktop OSes. Go-Seek **never** requests elevated permissions during `npm install`, on import, or during normal collector calls.
+
+`getElevatedSnapshot(options?)` provides an explicit, opt-in way to ask the user for one-time access using the operating system's native elevation prompt. Results are cached in memory per requested section set so you can fetch static inventory once without prompting again.
+
+> **Important:** Even with elevated privileges, some fields (especially thermal sensors inside VMs/containers or unsupported hardware) can still be unavailable. Not supported in browsers.
+
+### Input options
+
+| Parameter | Type | Default | Description |
+|---|---|---|---|
+| `options.sections` | string[] | `ELEVATED_SECTIONS` | Subset of elevated sections to collect. |
+| `options.confirm` | `() => boolean \| Promise<boolean>` | `undefined` | Optional consent hook called *before* launching the OS prompt. Return `false` to abort with `PERMISSION_DENIED`. |
+| `options.reason` | string | Default message | Custom prompt text shown by OS dialogs that support it (macOS `osascript`). |
+| `options.timeout` | number | `120000` | Timeout in milliseconds for the elevated collection command. |
+| `options.cache` | boolean | `true` | Cache the result in memory keyed by the sorted section list. |
+| `options.forceRefresh` | boolean | `false` | Bypass the in-memory cache and collect again. |
+
+Available elevated section names (also exported as `ELEVATED_SECTIONS`):
+
+`system`, `bios`, `motherboard`, `cpu`, `memory`, `gpu`, `disks`, `usb`, `pci`, `thermal`
+
+### How each platform asks for access
+
+If the current process is already running as Administrator/root, no prompt is shown.
+
+| Platform | Elevation mechanism | Data sources used |
+|---|---|---|
+| Windows (`win32`) | UAC prompt (`Start-Process -Verb RunAs`) | Read-only PowerShell CIM (`Get-CimInstance`, `Get-PnpDevice`) |
+| macOS (`darwin`) | Native admin dialog (`osascript` `with administrator privileges`) | `sw_vers`, `sysctl`, `system_profiler`, best-effort `powermetrics` |
+| Linux (`linux`) | `pkexec` (when GUI is available), falling back to `sudo` (interactive TTY or `sudo -n`) | `/etc/os-release`, `/sys/class/dmi/id`, `/proc/cpuinfo`, `dmidecode`/`/proc/meminfo`, `lspci`, `lsblk`, `lsusb`, `/sys/class/thermal` |
+
+Temporary scripts and output files are created in a private temp directory and deleted in a `finally` block. Go-Seek does not store credentials, create background services, or permanently alter system permissions.
+
+### Response shape
+
+Uses the same availability envelope as `getSnapshot()`:
+
+| Field | Type | Description |
+|---|---|---|
+| `<section>.available` | boolean | Whether that section was collected successfully. |
+| `<section>.data` | object / array / string | Collected data for that section, when available. |
+| `<section>.error` | string | Reason the section was unavailable, when failed. |
+| `metadata.collectedAt` | string | ISO-8601 collection timestamp. |
+| `metadata.runtime` | string | `node` or `electron`. |
+| `metadata.platform` | string | `win32`, `darwin`, or `linux`. |
+| `metadata.architecture` | string | Node architecture, such as `x64` or `arm64`. |
+| `metadata.elevated` | boolean | Always `true` for elevated snapshots. |
+
+### Error codes (`GoSeekError`)
+
+| `error.code` | Cause |
+|---|---|
+| `PERMISSION_DENIED` | `confirm()` returned `false`, the user cancelled the OS prompt, or the user lacks admin/sudo rights. |
+| `UNSUPPORTED_PLATFORM` | Called on a platform other than `win32`, `darwin`, or `linux`. |
+| `ELEVATED_COLLECTION_FAILED` | The elevated command failed unexpectedly or timed out. |
+
+### Example
+
+```js
+import { createGoSeek, GoSeekError, ELEVATED_SECTIONS } from "go-seek";
+
+const goSeek = createGoSeek();
+
+try {
+  const snapshot = await goSeek.getElevatedSnapshot({
+    sections: ["bios", "motherboard", "memory", "disks", "thermal"],
+    // Optional: ask in your own CLI or app UI before showing the OS prompt
+    confirm: async () => true,
+    reason: "Allow Go-Seek one-time access to read hardware and firmware details."
+  });
+
+  console.log(snapshot.bios);
+  console.log(snapshot.motherboard);
+  console.log(snapshot.metadata); // { ..., elevated: true }
+
+  // Subsequent calls with the same sections return the cached result
+  const cached = await goSeek.getElevatedSnapshot({
+    sections: ["bios", "motherboard", "memory", "disks", "thermal"]
+  });
+
+  // Clear cache when you want to prompt and re-read
+  goSeek.clearElevatedCache();
+  console.log("Supported elevated sections:", ELEVATED_SECTIONS);
+} catch (error) {
+  if (error instanceof GoSeekError && error.code === "PERMISSION_DENIED") {
+    console.log("User declined or does not have elevated permissions.");
+  } else {
+    throw error;
+  }
+} finally {
+  goSeek.dispose();
+}
+```
+
 ## 4. Capability detection — `getCapabilities()`
 
 Returns what the current Node/Electron adapter is configured to collect. It is not a guarantee that every field is supported by the hardware or OS.
@@ -508,6 +604,7 @@ Returns what the current Node/Electron adapter is configured to collect. It is n
 | `architecture` | string | Node architecture identifier. |
 | `sections` | string[] | Available static section names. |
 | `metrics` | string[] | Available dynamic metric group names. |
+| `elevatedSnapshot` | boolean | Whether `getElevatedSnapshot()` is supported on the current OS (`win32`, `darwin`, or `linux`). |
 | `notes` | string[] | Runtime/platform availability cautions. |
 
 ## 5. Monitoring — `startMonitoring(options?)`
@@ -562,8 +659,9 @@ A collection cycle is skipped if the previous cycle is still running; this preve
 
 | Function | Parameters | Return | Description |
 |---|---|---|---|
+| `clearElevatedCache()` | None | `undefined` | Clears any in-memory snapshots cached by `getElevatedSnapshot()`. |
 | `stopMonitoring()` | None | `undefined` | Stops all monitors created by this Go-Seek instance. |
-| `dispose()` | None | `undefined` | Stops monitors and marks this instance disposed. Later API calls on this instance throw an error. |
+| `dispose()` | None | `undefined` | Stops monitors, clears the elevated cache, and marks this instance disposed. Later API calls on this instance throw an error. |
 
 ---
 
@@ -637,6 +735,7 @@ Do not assume that a field or feature listed in the underlying dependency is cal
 - On Apple Silicon, some temperature/frequency readings may require the optional `macos-smc` package.
 - USB and PCI inventory are platform-dependent; an empty array can mean no detected devices or that the current platform does not provide results.
 - Treat network addresses, MAC addresses, serial numbers, UUIDs and device identifiers as sensitive information.
+- Elevated collection via `getElevatedSnapshot()` is strictly opt-in, runs once per uncached call using the OS's native prompt, and may still return unavailable sections in VMs, containers, or headless environments without interactive approval.
 
 # Electron security
 
@@ -644,7 +743,15 @@ Use Go-Seek in the Electron main process or a UtilityProcess. Keep `contextIsola
 
 # Privacy and security
 
-Go-Seek collects locally and does not intentionally transmit collected information. Do not log or upload snapshots without user consent. Review sensitive identifiers before sharing diagnostic data. Never expose unrestricted host collection directly to untrusted renderer code.
+Go-Seek collects locally and does not intentionally transmit collected information. Do not log or upload snapshots without user consent. Review sensitive identifiers before sharing diagnostic data. Never expose unrestricted host collection directly to untrusted renderer code. When using `getElevatedSnapshot()`, Go-Seek never stores passwords, modifies `sudoers`/system policies, or runs elevated code automatically during install or import.
+
+# Disclaimer and responsible use
+
+Go-Seek is provided **"as is"**, without warranty of any kind, express or implied. Please use this package responsibly and only on systems where you have explicit authorization from the owner or administrator.
+
+- **Use responsibly:** Obtain clear user consent before collecting hardware, firmware, network, or identifying information—especially before invoking `getElevatedSnapshot()`.
+- **No liability:** Neither Go-Seek nor its author/maintainers are responsible or liable for any misuse, data exposure, security issues, system instability, permission changes, or any direct or indirect damages or activities arising from the use of this package.
+- **Compliance:** You are solely responsible for ensuring that your integration complies with applicable laws, privacy regulations, and organizational security policies.
 
 # Development
 

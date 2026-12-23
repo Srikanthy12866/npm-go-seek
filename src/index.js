@@ -1,5 +1,6 @@
 export { GoSeek } from "./core/GoSeek.js";
 export { GoSeekError } from "./core/errors.js";
+export { ELEVATED_SECTIONS } from "./core/elevated.js";
 
 import { GoSeek } from "./core/GoSeek.js";
 

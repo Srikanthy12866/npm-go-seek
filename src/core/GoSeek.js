@@ -4,10 +4,12 @@ import {
   collectMetrics,
   getCapabilities
 } from "./collector.js";
+import { collectElevatedSnapshot, ELEVATED_SECTIONS } from "./elevated.js";
 import { GoSeekMonitor } from "../monitoring/monitor.js";
 
 export class GoSeek {
   #monitors = new Set();
+  #elevatedCache = new Map();
   #disposed = false;
 
   #assertActive() {
@@ -28,6 +30,28 @@ export class GoSeek {
   async getSnapshot(options) {
     this.#assertActive();
     return collectSnapshot(options);
+  }
+
+  /**
+   * Opt-in one-time elevated snapshot using the OS's native permission prompt.
+   * Caches results in memory by requested section set unless `cache: false`.
+   */
+  async getElevatedSnapshot(options = {}) {
+    this.#assertActive();
+    const { cache = true, forceRefresh = false, sections = ELEVATED_SECTIONS } = options;
+    const cacheKey = [...new Set(sections)].sort().join(",");
+
+    if (cache && !forceRefresh && this.#elevatedCache.has(cacheKey)) {
+      return this.#elevatedCache.get(cacheKey);
+    }
+
+    const result = await collectElevatedSnapshot(options);
+    if (cache) this.#elevatedCache.set(cacheKey, result);
+    return result;
+  }
+
+  clearElevatedCache() {
+    this.#elevatedCache.clear();
   }
 
   async getMetrics() {
@@ -57,6 +81,7 @@ export class GoSeek {
   dispose() {
     if (this.#disposed) return;
     this.stopMonitoring();
+    this.#elevatedCache.clear();
     this.#disposed = true;
   }
 }
