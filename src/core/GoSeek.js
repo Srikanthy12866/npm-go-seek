@@ -27,6 +27,7 @@ export class GoSeek {
   async getUsbDevices() { this.#assertActive(); return collectSection("usb"); }
   async getPciDevices() { this.#assertActive(); return collectSection("pci"); }
 
+  /** @param {{ sections?: readonly string[] }} [options] */
   async getSnapshot(options) {
     this.#assertActive();
     return collectSnapshot(options);
@@ -35,6 +36,14 @@ export class GoSeek {
   /**
    * Opt-in one-time elevated snapshot using the OS's native permission prompt.
    * Caches results in memory by requested section set unless `cache: false`.
+   * @param {{
+   *   sections?: readonly string[],
+   *   confirm?: () => boolean | Promise<boolean>,
+   *   reason?: string,
+   *   timeout?: number,
+   *   cache?: boolean,
+   *   forceRefresh?: boolean
+   * }} [options]
    */
   async getElevatedSnapshot(options = {}) {
     this.#assertActive();

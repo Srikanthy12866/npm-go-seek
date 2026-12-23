@@ -1,6 +1,7 @@
 import * as si from "systeminformation";
 import { asErrorInfo } from "./errors.js";
 
+/** @type {Record<string, () => Promise<unknown>>} */
 const collectors = {
   system: () => si.osInfo(),
   cpu: () => si.cpu(),
@@ -19,15 +20,18 @@ const collectors = {
 
 export const AVAILABLE_SECTIONS = Object.freeze(Object.keys(collectors));
 
+/** @param {string} name */
 export async function collectSection(name) {
   const collector = collectors[name];
   if (!collector) throw new TypeError(`Unknown Go-Seek section: ${name}`);
   return collector();
 }
 
+/** @param {{ sections?: readonly string[] }} [options] */
 export async function collectSnapshot({ sections = AVAILABLE_SECTIONS } = {}) {
   const selected = [...new Set(sections)];
   const results = await Promise.allSettled(selected.map(collectSection));
+  /** @type {Record<string, unknown>} */
   const snapshot = {};
 
   selected.forEach((name, index) => {
@@ -49,6 +53,7 @@ export async function collectSnapshot({ sections = AVAILABLE_SECTIONS } = {}) {
 }
 
 export async function collectMetrics() {
+  /** @type {Record<string, () => Promise<unknown>>} */
   const tasks = {
     cpu: () => si.currentLoad(),
     memory: () => si.mem(),
@@ -60,6 +65,7 @@ export async function collectMetrics() {
 
   const names = Object.keys(tasks);
   const results = await Promise.allSettled(names.map((name) => tasks[name]()));
+  /** @type {Record<string, unknown>} */
   const metrics = {};
 
   names.forEach((name, index) => {

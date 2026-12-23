@@ -1,0 +1,135 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+
+const collectorMock = vi.hoisted(() => ({
+  collectMetrics: vi.fn()
+}));
+
+vi.mock("../src/core/collector.js", async (importOriginal) => {
+  const actual = await importOriginal();
+  return {
+    ...actual,
+    collectMetrics: collectorMock.collectMetrics
+  };
+});
+
+import { GoSeekMonitor, createGoSeek } from "../src/index.js";
+
+describe("GoSeekMonitor", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.clearAllMocks();
+    collectorMock.collectMetrics.mockResolvedValue({
+      cpu: { available: true, data: { currentLoad: 5 } },
+      metadata: { collectedAt: "2026-01-01T00:00:00.000Z" }
+    });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("validates minimum monitoring interval", () => {
+    expect(() => new GoSeekMonitor({ interval: 499 })).toThrow(RangeError);
+    expect(() => new GoSeekMonitor({ interval: NaN })).toThrow(RangeError);
+    expect(() => new GoSeekMonitor({ interval: Infinity })).toThrow(RangeError);
+    expect(() => new GoSeekMonitor({ interval: "1000" })).toThrow(RangeError);
+    expect(() => new GoSeekMonitor({ interval: 500 })).not.toThrow();
+  });
+
+  it("emits started, metrics, and stopped events and is idempotent", async () => {
+    const monitor = new GoSeekMonitor({ interval: 1000 });
+    const started = vi.fn();
+    const metrics = vi.fn();
+    const stopped = vi.fn();
+
+    monitor.on("started", started);
+    monitor.on("metrics", metrics);
+    monitor.on("stopped", stopped);
+
+    expect(monitor.running).toBe(false);
+    monitor.start();
+    monitor.start();
+    expect(monitor.running).toBe(true);
+    expect(started).toHaveBeenCalledTimes(1);
+    expect(started).toHaveBeenCalledWith({ interval: 1000 });
+
+    await vi.advanceTimersByTimeAsync(0);
+    expect(metrics).toHaveBeenCalledTimes(1);
+
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(metrics).toHaveBeenCalledTimes(2);
+
+    monitor.stop();
+    monitor.stop();
+    expect(monitor.running).toBe(false);
+    expect(stopped).toHaveBeenCalledTimes(1);
+
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(metrics).toHaveBeenCalledTimes(2);
+  });
+
+  it("skips overlapping ticks while a collection is still in flight", async () => {
+    let resolveFirst;
+    collectorMock.collectMetrics.mockImplementationOnce(
+      () => new Promise((resolve) => { resolveFirst = resolve; })
+    );
+
+    const monitor = new GoSeekMonitor({ interval: 500 });
+    const metrics = vi.fn();
+    monitor.on("metrics", metrics);
+    monitor.start();
+
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(collectorMock.collectMetrics).toHaveBeenCalledTimes(1);
+    expect(metrics).toHaveBeenCalledTimes(0);
+
+    resolveFirst({ ok: true });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(metrics).toHaveBeenCalledTimes(1);
+
+    monitor.dispose();
+  });
+
+  it("emits error when collectMetrics rejects", async () => {
+    collectorMock.collectMetrics.mockRejectedValueOnce(new Error("boom"));
+
+    const monitor = new GoSeekMonitor({ interval: 500 });
+    const onError = vi.fn();
+    monitor.on("error", onError);
+    monitor.start();
+
+    await vi.advanceTimersByTimeAsync(0);
+    expect(onError).toHaveBeenCalledTimes(1);
+    expect(onError.mock.calls[0][0].message).toBe("boom");
+
+    monitor.dispose();
+  });
+
+  it("dispose stops the monitor and removes listeners", () => {
+    const monitor = new GoSeekMonitor({ interval: 500 });
+    monitor.on("metrics", () => {});
+    monitor.start();
+    monitor.dispose();
+
+    expect(monitor.running).toBe(false);
+    expect(monitor.listenerCount("metrics")).toBe(0);
+  });
+
+  it("GoSeek tracks and stops monitors via stopMonitoring and dispose", () => {
+    const client = createGoSeek();
+    const m1 = client.startMonitoring({ interval: 500 });
+    const m2 = client.startMonitoring({ interval: 1000 });
+
+    expect(m1.running).toBe(true);
+    expect(m2.running).toBe(true);
+
+    client.stopMonitoring();
+    expect(m1.running).toBe(false);
+    expect(m2.running).toBe(false);
+
+    const m3 = client.startMonitoring({ interval: 500 });
+    expect(m3.running).toBe(true);
+    client.dispose();
+    expect(m3.running).toBe(false);
+  });
+});

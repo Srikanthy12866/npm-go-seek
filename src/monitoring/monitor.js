@@ -3,6 +3,7 @@ import { collectMetrics } from "../core/collector.js";
 
 export class GoSeekMonitor extends EventEmitter {
   #interval;
+  /** @type {ReturnType<typeof setInterval> | undefined} */
   #timer;
   #running = false;
   #inFlight = false;

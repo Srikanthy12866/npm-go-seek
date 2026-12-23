@@ -118,6 +118,7 @@ export function isPermissionDeniedError(error) {
  */
 export function buildWindowsScript(sections, outPath) {
   const sectionSet = new Set(sections);
+  /** @type {string[]} */
   const blocks = [];
 
   /** @param {string} name @param {string} body */
@@ -406,7 +407,7 @@ async function isWindowsAdmin(timeout) {
  * Never stores credentials or modifies system permissions.
  *
  * @param {object} [options]
- * @param {string[]} [options.sections]
+ * @param {readonly string[]} [options.sections]
  * @param {() => boolean | Promise<boolean>} [options.confirm] Optional consent callback invoked before requesting OS elevation.
  * @param {string} [options.reason] Prompt message shown by OS dialogs that support custom text (e.g. macOS).
  * @param {number} [options.timeout] Timeout in milliseconds for the elevated collection command.

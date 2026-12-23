@@ -111,4 +111,52 @@ describe("Elevated snapshot", () => {
     expect(parsed.motherboard.available).toBe(true);
     expect(parsed.motherboard.data).toEqual(parsed.bios.data);
   });
+
+  it("handles invalid JSON, missing sections, and key-value sections in parsePosixOutput", () => {
+    const boundary = "GOSEEK_EDGE";
+    const sample = [
+      "",
+      `${boundary}:cpu`,
+      "brand=Apple M2",
+      "physicalCores=8",
+      "logicalCores=8",
+      `${boundary}:memory`,
+      "{not-valid-json",
+      `${boundary}:thermal`,
+      ""
+    ].join("\n");
+
+    const parsed = parsePosixOutput(sample, boundary, ["cpu", "memory", "thermal", "usb"], "darwin");
+    expect(parsed.cpu).toEqual({
+      available: true,
+      data: { brand: "Apple M2", physicalCores: "8", logicalCores: "8" }
+    });
+    expect(parsed.memory).toEqual({ available: true, data: "{not-valid-json" });
+    expect(parsed.thermal.available).toBe(false);
+    expect(parsed.usb.available).toBe(false);
+  });
+
+  it("builds Windows script for all elevated sections", () => {
+    const script = buildWindowsScript([...ELEVATED_SECTIONS], "C:\\temp\\all.json");
+    expect(script).toContain("Win32_OperatingSystem");
+    expect(script).toContain("Win32_BIOS");
+    expect(script).toContain("Win32_BaseBoard");
+    expect(script).toContain("Win32_Processor");
+    expect(script).toContain("Win32_PhysicalMemory");
+    expect(script).toContain("Win32_VideoController");
+    expect(script).toContain("Win32_DiskDrive");
+    expect(script).toContain("Get-PnpDevice -Class USB");
+    expect(script).toContain("PCI*");
+    expect(script).toContain("MSAcpi_ThermalZoneTemperature");
+  });
+
+  it("detects numeric permission error codes and handles null/undefined", () => {
+    expect(isPermissionDeniedError(null)).toBe(false);
+    expect(isPermissionDeniedError(undefined)).toBe(false);
+    expect(isPermissionDeniedError({ code: 126, message: "denied" })).toBe(true);
+    expect(isPermissionDeniedError({ code: 127, message: "missing" })).toBe(true);
+    expect(isPermissionDeniedError({ stderr: "user is not in the sudoers file" })).toBe(true);
+    expect(isPermissionDeniedError({ message: "authentication failed" })).toBe(true);
+    expect(isPermissionDeniedError({ message: "error 1223" })).toBe(true);
+  });
 });

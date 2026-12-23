@@ -2,7 +2,7 @@
 
 Go-Seek is a JavaScript library for collecting operating-system and hardware information from Node.js and Electron applications, with a limited browser adapter.
 
-> **Release:** `0.1.0`  
+> **Release:** `0.1.3`  
 > **Runtime:** Node.js 20+ / Electron main process  
 > **Platforms:** Windows, Linux and macOS (individual fields depend on OS, hardware, drivers and permissions).
 

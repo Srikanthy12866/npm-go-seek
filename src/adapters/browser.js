@@ -4,7 +4,9 @@
  */
 export class BrowserGoSeek {
   async getCapabilities() {
-    const nav = globalThis.navigator;
+    const nav = /** @type {(Navigator & { userAgentData?: { platform?: string }, deviceMemory?: number }) | undefined} */ (
+      globalThis.navigator
+    );
     return {
       runtime: "browser",
       sections: ["system", "cpu"],
@@ -18,7 +20,9 @@ export class BrowserGoSeek {
   }
 
   async getSnapshot() {
-    const nav = globalThis.navigator;
+    const nav = /** @type {(Navigator & { userAgentData?: { platform?: string }, deviceMemory?: number }) | undefined} */ (
+      globalThis.navigator
+    );
     return {
       system: {
         available: true,
