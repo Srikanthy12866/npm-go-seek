@@ -4,6 +4,7 @@
   "description": "Cross-platform operating-system and hardware information utilities for Node.js, Electron, and browsers.",
   "license": "MIT",
   "type": "module",
+  "versionName": "sniffer",
   "engines": {
     "node": ">=20"
   },
