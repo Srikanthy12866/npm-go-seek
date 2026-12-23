@@ -10,7 +10,7 @@ Collects requested sections concurrently. Each section is returned as `{ availab
 
 ## Individual collectors
 
-`getSystemInfo`, `getCpuInfo`, `getMemoryInfo`, `getMotherboardInfo`, `getBiosInfo`, `getGpuInfo`, `getDiskInfo`, `getNetworkInfo`, `getUsbDevices`, and `getPciDevices` return the underlying `systeminformation` result for that collector.
+`getSystemInfo`, `getCpuInfo`, `getMemoryInfo`, `getMotherboardInfo`, `getBiosInfo`, `getGpuInfo`, `getDiskInfo`, `getNetworkInfo`, `getUsbDevices`, `getPciDevices`, and `getInstalledSoftware` collect host data using Node.js built-ins and native OS interfaces (zero runtime dependencies).
 
 ## getMetrics()
 

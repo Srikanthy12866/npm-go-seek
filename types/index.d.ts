@@ -34,6 +34,7 @@ export interface GoSeekSnapshot {
   network?: SectionResult;
   usb?: SectionResult;
   pci?: SectionResult;
+  software?: SectionResult;
   thermal?: SectionResult;
   metadata?: {
     collectedAt: string;
@@ -62,6 +63,7 @@ export class GoSeek {
   getNetworkInfo(): Promise<unknown>;
   getUsbDevices(): Promise<unknown>;
   getPciDevices(): Promise<unknown>;
+  getInstalledSoftware(): Promise<unknown>;
   getSnapshot(options?: GoSeekOptions): Promise<GoSeekSnapshot>;
   getElevatedSnapshot(options?: ElevatedSnapshotOptions): Promise<GoSeekSnapshot>;
   clearElevatedCache(): void;

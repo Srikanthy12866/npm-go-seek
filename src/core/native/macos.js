@@ -1,0 +1,198 @@
+import { statfs } from "node:fs/promises";
+import {
+  getCpuFromOs,
+  getMemoryFromOs,
+  getNetworkInterfacesFromOs,
+  getSystemFromOs,
+  runCommand
+} from "./helpers.js";
+
+/**
+ * Run `system_profiler <dataType> -json` and return parsed JSON object.
+ * @param {string} dataType
+ * @returns {Promise<Record<string, unknown>>}
+ */
+async function profiler(dataType) {
+  const out = await runCommand("system_profiler", [dataType, "-json"], { timeout: 25_000 });
+  return /** @type {Record<string, unknown>} */ (JSON.parse(out));
+}
+
+export async function getSystemInfo() {
+  const base = getSystemFromOs();
+  try {
+    const [name, version, build] = await Promise.all([
+      runCommand("sw_vers", ["-productName"]).catch(() => "macOS"),
+      runCommand("sw_vers", ["-productVersion"]).catch(() => base.release),
+      runCommand("sw_vers", ["-buildVersion"]).catch(() => base.build)
+    ]);
+    return {
+      ...base,
+      distro: name.trim(),
+      release: version.trim(),
+      build: build.trim()
+    };
+  } catch {
+    return base;
+  }
+}
+
+export async function getCpuInfo() {
+  const base = getCpuFromOs();
+  try {
+    const [brand, physical] = await Promise.all([
+      runCommand("sysctl", ["-n", "machdep.cpu.brand_string"]).catch(() => base.brand),
+      runCommand("sysctl", ["-n", "hw.physicalcpu"]).catch(() => String(base.physicalCores))
+    ]);
+    return {
+      ...base,
+      brand: brand.trim() || base.brand,
+      physicalCores: Number(physical.trim()) || base.physicalCores
+    };
+  } catch {
+    return base;
+  }
+}
+
+export async function getMemoryInfo() {
+  return getMemoryFromOs();
+}
+
+export async function getMotherboardInfo() {
+  const data = await profiler("SPHardwareDataType");
+  const hw = /** @type {Array<Record<string, unknown>>} */ (data.SPHardwareDataType ?? [])[0] ?? {};
+  return {
+    manufacturer: "Apple",
+    model: String(hw.machine_model ?? ""),
+    version: String(hw.machine_name ?? ""),
+    serial: String(hw.serial_number ?? ""),
+    assetTag: ""
+  };
+}
+
+export async function getBiosInfo() {
+  const data = await profiler("SPHardwareDataType");
+  const hw = /** @type {Array<Record<string, unknown>>} */ (data.SPHardwareDataType ?? [])[0] ?? {};
+  return {
+    vendor: "Apple",
+    version: String(hw.boot_rom_version ?? hw.system_firmware_version ?? ""),
+    releaseDate: "",
+    serial: String(hw.serial_number ?? "")
+  };
+}
+
+export async function getGpuInfo() {
+  const data = await profiler("SPDisplaysDataType");
+  const items = /** @type {Array<Record<string, unknown>>} */ (data.SPDisplaysDataType ?? []);
+  const controllers = items.map((item) => ({
+    vendor: String(item.spdisplays_vendor ?? ""),
+    model: String(item.sppci_model ?? item._name ?? ""),
+    vram: null,
+    vramDynamic: false
+  }));
+  /** @type {Array<Record<string, unknown>>} */
+  const displays = [];
+  for (const item of items) {
+    const ndrvs = /** @type {Array<Record<string, unknown>>} */ (item.spdisplays_ndrvs ?? []);
+    for (const d of ndrvs) {
+      displays.push({
+        model: String(d._name ?? ""),
+        main: d.spdisplays_main === "spdisplays_yes"
+      });
+    }
+  }
+  return { controllers, displays };
+}
+
+export async function getDiskInfo() {
+  /** @type {Array<Record<string, unknown>>} */
+  let layout = [];
+  try {
+    const data = await profiler("SPStorageDataType");
+    const items = /** @type {Array<Record<string, unknown>>} */ (data.SPStorageDataType ?? []);
+    layout = items.map((item) => {
+      const drive = /** @type {Record<string, unknown> | undefined} */ (item.physical_drive);
+      return {
+        device: String(item.bsd_name ?? ""),
+        name: String(item._name ?? ""),
+        size: Number(item.size_in_bytes ?? 0),
+        type: String(drive?.medium_type ?? "")
+      };
+    });
+  } catch {
+    layout = [];
+  }
+
+  /** @type {Array<Record<string, unknown>>} */
+  const filesystems = [];
+  try {
+    const stats = await statfs("/");
+    const size = stats.blocks * stats.bsize;
+    const available = stats.bavail * stats.bsize;
+    const used = Math.max(0, size - stats.bfree * stats.bsize);
+    filesystems.push({
+      fs: "/",
+      mount: "/",
+      type: "apfs",
+      size,
+      used,
+      available,
+      use: size > 0 ? Number(((used / size) * 100).toFixed(2)) : 0,
+      rw: true
+    });
+  } catch {
+    // ignore
+  }
+  return { layout, filesystems };
+}
+
+export async function getNetworkInfo() {
+  return getNetworkInterfacesFromOs();
+}
+
+export async function getUsbDevices() {
+  const data = await profiler("SPUSBDataType");
+  return /** @type {Array<Record<string, unknown>>} */ (data.SPUSBDataType ?? []);
+}
+
+export async function getPciDevices() {
+  const data = await profiler("SPPCIDataType");
+  return /** @type {Array<Record<string, unknown>>} */ (data.SPPCIDataType ?? []);
+}
+
+export async function getInstalledSoftware() {
+  const data = await profiler("SPApplicationsDataType");
+  const apps = /** @type {Array<Record<string, unknown>>} */ (data.SPApplicationsDataType ?? []);
+  return apps.map((app) => ({
+    name: String(app._name ?? ""),
+    version: String(app.version ?? ""),
+    path: String(app.path ?? "")
+  }));
+}
+
+export async function getCpuTemperature() {
+  throw new Error("CPU temperature requires privileged sensors or vendor tooling on macOS.");
+}
+
+export async function getDiskIO() {
+  throw new Error("Disk I/O counters are not exposed directly without extra macOS tooling.");
+}
+
+export async function getNetworkStats() {
+  const out = await runCommand("netstat", ["-ibn"]);
+  /** @type {Array<{ iface: string, rx_bytes: number, tx_bytes: number }>} */
+  const stats = [];
+  const seen = new Set();
+  for (const line of out.split(/\r?\n/).slice(1)) {
+    const cols = line.trim().split(/\s+/);
+    if (cols.length < 10) continue;
+    const iface = cols[0];
+    if (seen.has(iface)) continue;
+    seen.add(iface);
+    stats.push({
+      iface,
+      rx_bytes: Number(cols[6] ?? 0),
+      tx_bytes: Number(cols[9] ?? 0)
+    });
+  }
+  return stats;
+}

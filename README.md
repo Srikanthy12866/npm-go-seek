@@ -46,11 +46,10 @@ This section documents the fields returned by each public Go-Seek function in re
 
 ## Important notes about returned data
 
-- The Node.js collectors return the underlying data from `systeminformation` v6. Go-Seek does not currently rename or normalize those collector fields.
-- The field lists below describe fields the underlying collector can return. A field can be absent, empty, `null`, or use a default value when the operating system, hardware, driver, permissions, or optional tooling does not provide it.
-- Unless noted otherwise, individual `get...` methods return the raw collector result. `getSnapshot()` and `getMetrics()` wrap each result in an availability envelope.
-- Byte values are bytes unless stated otherwise. CPU speeds are GHz; GPU VRAM is MB; temperatures are Celsius; network adapter speed is Mbit/s.
-- These tables describe the current implementation, not every function available in the underlying `systeminformation` package.
+- Go-Seek now uses **zero runtime npm dependencies** — all collectors run on Node.js built-ins (`node:os`, `node:fs`, `node:child_process`) and native OS interfaces (Windows WMI/CIM/Registry, Linux `/proc`, `/sys`, `/etc`, `/var/lib/dpkg/status`, macOS `sw_vers`, `sysctl`, `system_profiler`).
+- A field can be absent, empty, `null`, or unavailable when the operating system, hardware, driver, permissions, or optional tooling does not provide it.
+- Unless noted otherwise, individual `get...` methods return the collector result directly. `getSnapshot()`, `getElevatedSnapshot()`, and `getMetrics()` wrap each result in an availability envelope.
+- Byte values are bytes unless stated otherwise. CPU speeds are GHz; GPU VRAM is MB; temperatures are Celsius.
 
 ## 1. Static system information
 
@@ -333,6 +332,12 @@ Calls `systeminformation.pci()`. Returns an array of detected PCI devices.
 | `revision` | string | PCI revision. |
 | `driver` | string | Kernel driver/service in use, where available. |
 
+### `getInstalledSoftware()`
+
+Returns installed applications/packages using native OS sources (Windows Uninstall Registry keys, Linux `/var/lib/dpkg/status`, macOS `system_profiler SPApplicationsDataType -json`).
+
+This section is **opt-in** in `getSnapshot({ sections: ["software"] })` so default `getSnapshot()` calls stay fast.
+
 ## 2. Dynamic metrics — `getMetrics()`
 
 The current implementation collects six metric groups concurrently. Each group is returned as an availability envelope:
@@ -470,6 +475,7 @@ Allowed section names:
 | `network` | `getNetworkInfo()` |
 | `usb` | `getUsbDevices()` |
 | `pci` | `getPciDevices()` |
+| `software` *(opt-in)* | `getInstalledSoftware()` |
 
 ### Snapshot response shape
 
@@ -542,7 +548,7 @@ If the current process is already running as Administrator/root, no prompt is sh
 |---|---|---|
 | Windows (`win32`) | UAC prompt (`Start-Process -Verb RunAs`) | Read-only PowerShell CIM (`Get-CimInstance`, `Get-PnpDevice`) |
 | macOS (`darwin`) | Native admin dialog (`osascript` `with administrator privileges`) | `sw_vers`, `sysctl`, `system_profiler`, best-effort `powermetrics` |
-| Linux (`linux`) | `pkexec` (when GUI is available), falling back to `sudo` (interactive TTY or `sudo -n`) | `/etc/os-release`, `/sys/class/dmi/id`, `/proc/cpuinfo`, `dmidecode`/`/proc/meminfo`, `lspci`, `lsblk`, `lsusb`, `/sys/class/thermal` |
+| Linux (`linux`) | `pkexec` (when GUI is available), falling back to `sudo` (interactive TTY or `sudo -n`) | `/etc/os-release`, `/sys/class/dmi/id`, `/proc/cpuinfo`, `dmidecode`/`/proc/meminfo`, `lspci` (fallback: `/sys/bus/pci/devices`), `lsblk` (fallback: `/sys/block` + `/proc/partitions`), `lsusb` (fallback: `/sys/bus/usb/devices`), `/sys/class/thermal` + `/sys/class/hwmon` |
 
 Temporary scripts and output files are created in a private temp directory and deleted in a `finally` block. Go-Seek does not store credentials, create background services, or permanently alter system permissions.
 
@@ -660,7 +666,8 @@ Returns what the current Node/Electron adapter is configured to collect. It is n
 | `runtime` | string | `node` or `electron`. |
 | `platform` | string | Node platform identifier. |
 | `architecture` | string | Node architecture identifier. |
-| `sections` | string[] | Available static section names. |
+| `sections` | string[] | Available default static section names. |
+| `optionalSections` | string[] | Opt-in section names (currently `["software"]`). |
 | `metrics` | string[] | Available dynamic metric group names. |
 | `elevatedSnapshot` | boolean | Whether `getElevatedSnapshot()` is supported on the current OS (`win32`, `darwin`, or `linux`). |
 | `notes` | string[] | Runtime/platform availability cautions. |

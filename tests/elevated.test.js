@@ -100,6 +100,14 @@ describe("Elevated snapshot", () => {
     expect(parsed.usb.available).toBe(false);
   });
 
+  it("includes /sys and /proc fallbacks for minimal Linux systems", () => {
+    const script = buildPosixScript("linux", ["gpu", "disks", "usb", "pci", "thermal"], "/tmp/out.txt", "B");
+    expect(script).toContain("/sys/bus/pci/devices");
+    expect(script).toContain("/sys/bus/usb/devices");
+    expect(script).toContain("/sys/block");
+    expect(script).toContain("/sys/class/hwmon");
+  });
+
   it("shares macOS SPHardwareDataType output between bios and motherboard", () => {
     const boundary = "GOSEEK_MAC";
     const script = buildPosixScript("darwin", ["bios", "motherboard"], "/tmp/out.txt", boundary);

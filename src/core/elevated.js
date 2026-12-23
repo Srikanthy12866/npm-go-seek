@@ -273,20 +273,28 @@ export function buildPosixScript(platform, sections, outPath, boundary) {
       lines.push("emit memory sh -c 'if command -v dmidecode >/dev/null 2>&1; then dmidecode -t memory; else cat /proc/meminfo; fi'");
     }
     if (has("gpu")) {
-      lines.push("emit gpu sh -c 'command -v lspci >/dev/null 2>&1 && lspci -mm | grep -Ei \"vga|3d|display\" || echo \"lspci unavailable\"'");
+      lines.push(
+        "emit gpu sh -c 'if command -v lspci >/dev/null 2>&1; then lspci -mm | grep -Ei \"vga|3d|display\"; else for d in /sys/bus/pci/devices/*; do c=$(cat \"$d/class\" 2>/dev/null); case \"$c\" in 0x03*) printf \"%s vendor=%s device=%s class=%s\\n\" \"$(basename \"$d\")\" \"$(cat \"$d/vendor\" 2>/dev/null)\" \"$(cat \"$d/device\" 2>/dev/null)\" \"$c\";; esac; done; fi'"
+      );
     }
     if (has("disks")) {
-      lines.push("emit disks sh -c 'if command -v lsblk >/dev/null 2>&1; then lsblk -J -o NAME,SIZE,MODEL,SERIAL,TYPE,MOUNTPOINT,TRAN; else cat /proc/partitions; fi'");
+      lines.push(
+        "emit disks sh -c 'if command -v lsblk >/dev/null 2>&1; then lsblk -J -o NAME,SIZE,MODEL,SERIAL,TYPE,MOUNTPOINT,TRAN; else for b in /sys/block/*; do [ -e \"$b\" ] && printf \"%s size_sectors=%s rotational=%s model=%s\\n\" \"$(basename \"$b\")\" \"$(cat \"$b/size\" 2>/dev/null)\" \"$(cat \"$b/queue/rotational\" 2>/dev/null)\" \"$(tr -d \"\\n\" < \"$b/device/model\" 2>/dev/null)\"; done; cat /proc/partitions 2>/dev/null; fi'"
+      );
     }
     if (has("usb")) {
-      lines.push("emit usb sh -c 'command -v lsusb >/dev/null 2>&1 && lsusb || echo \"lsusb unavailable\"'");
+      lines.push(
+        "emit usb sh -c 'if command -v lsusb >/dev/null 2>&1; then lsusb; else for d in /sys/bus/usb/devices/*; do [ -r \"$d/idVendor\" ] && printf \"%s id=%s:%s manufacturer=%s product=%s\\n\" \"$(basename \"$d\")\" \"$(cat \"$d/idVendor\" 2>/dev/null)\" \"$(cat \"$d/idProduct\" 2>/dev/null)\" \"$(cat \"$d/manufacturer\" 2>/dev/null)\" \"$(cat \"$d/product\" 2>/dev/null)\"; done; fi'"
+      );
     }
     if (has("pci")) {
-      lines.push("emit pci sh -c 'command -v lspci >/dev/null 2>&1 && lspci -mm || echo \"lspci unavailable\"'");
+      lines.push(
+        "emit pci sh -c 'if command -v lspci >/dev/null 2>&1; then lspci -mm; else for d in /sys/bus/pci/devices/*; do [ -r \"$d/vendor\" ] && printf \"%s vendor=%s device=%s class=%s\\n\" \"$(basename \"$d\")\" \"$(cat \"$d/vendor\" 2>/dev/null)\" \"$(cat \"$d/device\" 2>/dev/null)\" \"$(cat \"$d/class\" 2>/dev/null)\"; done; fi'"
+      );
     }
     if (has("thermal")) {
       lines.push(
-        "emit thermal sh -c 'for z in /sys/class/thermal/thermal_zone*; do [ -r \"$z/temp\" ] && printf \"%s=%s\\n\" \"$(cat \"$z/type\" 2>/dev/null || basename \"$z\")\" \"$(cat \"$z/temp\")\"; done'"
+        "emit thermal sh -c 'for z in /sys/class/thermal/thermal_zone*; do [ -r \"$z/temp\" ] && printf \"%s=%s\\n\" \"$(cat \"$z/type\" 2>/dev/null || basename \"$z\")\" \"$(cat \"$z/temp\")\"; done; for h in /sys/class/hwmon/hwmon*/temp*_input; do [ -r \"$h\" ] || continue; lbl=\"${h%_input}_label\"; name=\"$(cat \"$lbl\" 2>/dev/null || basename \"${h%_input}\")\"; printf \"%s/%s=%s\\n\" \"$(cat \"$(dirname \"$h\")/name\" 2>/dev/null || basename \"$(dirname \"$h\")\")\" \"$name\" \"$(cat \"$h\")\"; done'"
       );
     }
   } else {

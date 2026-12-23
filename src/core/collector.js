@@ -1,31 +1,40 @@
-import * as si from "systeminformation";
 import { asErrorInfo } from "./errors.js";
+import {
+  getCpuLoadFromOs,
+  getCpuSpeedFromOs,
+  getNativeProvider,
+  parseDpkgStatus
+} from "./native/index.js";
+
+export { parseDpkgStatus };
+
+const native = getNativeProvider();
 
 /** @type {Record<string, () => Promise<unknown>>} */
 const collectors = {
-  system: () => si.osInfo(),
-  cpu: () => si.cpu(),
-  memory: () => si.mem(),
-  motherboard: () => si.baseboard(),
-  bios: () => si.bios(),
-  gpu: async () => {
-    const [controllers, displays] = await Promise.all([si.gpu(), si.displays()]);
-    return { controllers, displays };
-  },
-  disks: async () => ({
-    layout: await si.diskLayout(),
-    filesystems: await si.fsSize()
-  }),
-  network: () => si.networkInterfaces(),
-  usb: () => si.usb(),
-  pci: () => si.pci()
+  system: () => native.getSystemInfo(),
+  cpu: () => native.getCpuInfo(),
+  memory: () => native.getMemoryInfo(),
+  motherboard: () => native.getMotherboardInfo(),
+  bios: () => native.getBiosInfo(),
+  gpu: () => native.getGpuInfo(),
+  disks: () => native.getDiskInfo(),
+  network: () => native.getNetworkInfo(),
+  usb: () => native.getUsbDevices(),
+  pci: () => native.getPciDevices()
+};
+
+/** @type {Record<string, () => Promise<unknown>>} */
+const optionalCollectors = {
+  software: () => native.getInstalledSoftware()
 };
 
 export const AVAILABLE_SECTIONS = Object.freeze(Object.keys(collectors));
+export const OPTIONAL_SECTIONS = Object.freeze(Object.keys(optionalCollectors));
 
 /** @param {string} name */
 export async function collectSection(name) {
-  const collector = collectors[name];
+  const collector = collectors[name] ?? optionalCollectors[name];
   if (!collector) throw new TypeError(`Unknown Go-Seek section: ${name}`);
   return collector();
 }
@@ -48,7 +57,7 @@ export async function collectSnapshot({ sections = AVAILABLE_SECTIONS } = {}) {
     ...snapshot,
     metadata: {
       collectedAt: new Date().toISOString(),
-      runtime: "node",
+      runtime: process.versions?.electron ? "electron" : "node",
       platform: process.platform,
       architecture: process.arch
     }
@@ -58,12 +67,12 @@ export async function collectSnapshot({ sections = AVAILABLE_SECTIONS } = {}) {
 export async function collectMetrics() {
   /** @type {Record<string, () => Promise<unknown>>} */
   const tasks = {
-    cpu: () => si.cpuCurrentLoad(),
-    memory: () => si.mem(),
-    cpuFrequency: () => si.cpuCurrentSpeed(),
-    cpuTemperature: () => si.cpuTemperature(),
-    diskIO: () => si.disksIO(),
-    network: () => si.networkStats()
+    cpu: async () => getCpuLoadFromOs(),
+    memory: () => native.getMemoryInfo(),
+    cpuFrequency: async () => getCpuSpeedFromOs(),
+    cpuTemperature: () => native.getCpuTemperature(),
+    diskIO: () => native.getDiskIO(),
+    network: () => native.getNetworkStats()
   };
 
   const names = Object.keys(tasks);
@@ -90,11 +99,13 @@ export async function getCapabilities() {
     platform: process.platform,
     architecture: process.arch,
     sections: AVAILABLE_SECTIONS,
+    optionalSections: OPTIONAL_SECTIONS,
     metrics: ["cpu", "memory", "cpuFrequency", "cpuTemperature", "diskIO", "network"],
     elevatedSnapshot: process.platform === "win32" || process.platform === "darwin" || process.platform === "linux",
     notes: [
+      "Powered purely by Node.js built-ins and native OS interfaces (zero runtime dependencies).",
       "Availability depends on operating system, permissions, drivers and hardware.",
-      "Some temperature, GPU and device fields may be unavailable.",
+      "Some temperature, GPU and device fields may be unavailable without elevated privileges.",
       "Use getElevatedSnapshot() to opt in to a one-time OS permission prompt for restricted firmware/hardware fields."
     ]
   };

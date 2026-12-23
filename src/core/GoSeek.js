@@ -26,6 +26,7 @@ export class GoSeek {
   async getNetworkInfo() { this.#assertActive(); return collectSection("network"); }
   async getUsbDevices() { this.#assertActive(); return collectSection("usb"); }
   async getPciDevices() { this.#assertActive(); return collectSection("pci"); }
+  async getInstalledSoftware() { this.#assertActive(); return collectSection("software"); }
 
   /** @param {{ sections?: readonly string[] }} [options] */
   async getSnapshot(options) {

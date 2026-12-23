@@ -1,30 +1,36 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-const siMock = vi.hoisted(() => ({
-  osInfo: vi.fn(),
-  cpu: vi.fn(),
-  mem: vi.fn(),
-  baseboard: vi.fn(),
-  bios: vi.fn(),
-  gpu: vi.fn(),
-  displays: vi.fn(),
-  diskLayout: vi.fn(),
-  fsSize: vi.fn(),
-  networkInterfaces: vi.fn(),
-  usb: vi.fn(),
-  pci: vi.fn(),
-  cpuCurrentLoad: vi.fn(),
-  cpuCurrentSpeed: vi.fn(),
-  cpuTemperature: vi.fn(),
-  disksIO: vi.fn(),
-  networkStats: vi.fn()
+const nativeMock = vi.hoisted(() => ({
+  getSystemInfo: vi.fn(),
+  getCpuInfo: vi.fn(),
+  getMemoryInfo: vi.fn(),
+  getMotherboardInfo: vi.fn(),
+  getBiosInfo: vi.fn(),
+  getGpuInfo: vi.fn(),
+  getDiskInfo: vi.fn(),
+  getNetworkInfo: vi.fn(),
+  getUsbDevices: vi.fn(),
+  getPciDevices: vi.fn(),
+  getInstalledSoftware: vi.fn(),
+  getCpuTemperature: vi.fn(),
+  getDiskIO: vi.fn(),
+  getNetworkStats: vi.fn()
 }));
 
 const elevatedMock = vi.hoisted(() => ({
   collectElevatedSnapshot: vi.fn()
 }));
 
-vi.mock("systeminformation", () => siMock);
+vi.mock("../src/core/native/index.js", async (importOriginal) => {
+  const actual = await importOriginal();
+  return {
+    ...actual,
+    getNativeProvider: () => nativeMock,
+    getCpuLoadFromOs: () => ({ avgLoad: 0.5, currentLoad: 12.5, cpus: [{ load: 12.5 }] }),
+    getCpuSpeedFromOs: () => ({ min: 3.0, max: 3.4, avg: 3.2, cores: [3.2] })
+  };
+});
+
 vi.mock("../src/core/elevated.js", async (importOriginal) => {
   const actual = await importOriginal();
   return {
@@ -38,6 +44,8 @@ import { asErrorInfo } from "../src/core/errors.js";
 import { detectRuntime } from "../src/core/runtime.js";
 import {
   AVAILABLE_SECTIONS,
+  OPTIONAL_SECTIONS,
+  parseDpkgStatus,
   collectSection,
   collectSnapshot,
   collectMetrics
@@ -46,34 +54,35 @@ import {
 describe("Go-Seek public API", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    siMock.osInfo.mockResolvedValue({ platform: "linux", distro: "Ubuntu" });
-    siMock.cpu.mockResolvedValue({ brand: "Test CPU", cores: 8 });
-    siMock.mem.mockResolvedValue({ total: 16_000, free: 8_000 });
-    siMock.baseboard.mockResolvedValue({ manufacturer: "TestBoard" });
-    siMock.bios.mockResolvedValue({ vendor: "TestBIOS", version: "1.0" });
-    siMock.gpu.mockResolvedValue([]);
-    siMock.displays.mockResolvedValue([]);
-    siMock.diskLayout.mockResolvedValue([{ device: "/dev/sda" }]);
-    siMock.fsSize.mockResolvedValue([{ fs: "/dev/sda1", mount: "/" }]);
-    siMock.networkInterfaces.mockResolvedValue([{ iface: "eth0" }]);
-    siMock.usb.mockResolvedValue([{ name: "Keyboard" }]);
-    siMock.pci.mockResolvedValue([{ type: "VGA" }]);
-    siMock.cpuCurrentLoad.mockResolvedValue({ currentLoad: 12.5 });
-    siMock.cpuCurrentSpeed.mockResolvedValue({ avg: 3.2 });
-    siMock.cpuTemperature.mockResolvedValue({ main: 45 });
-    siMock.disksIO.mockResolvedValue({ rIO: 100, wIO: 50 });
-    siMock.networkStats.mockResolvedValue([{ iface: "eth0", rx_sec: 10 }]);
+    nativeMock.getSystemInfo.mockResolvedValue({ platform: "linux", distro: "Ubuntu" });
+    nativeMock.getCpuInfo.mockResolvedValue({ brand: "Test CPU", cores: 8 });
+    nativeMock.getMemoryInfo.mockResolvedValue({ total: 16_000, free: 8_000 });
+    nativeMock.getMotherboardInfo.mockResolvedValue({ manufacturer: "TestBoard" });
+    nativeMock.getBiosInfo.mockResolvedValue({ vendor: "TestBIOS", version: "1.0" });
+    nativeMock.getGpuInfo.mockResolvedValue({ controllers: [], displays: [] });
+    nativeMock.getDiskInfo.mockResolvedValue({
+      layout: [{ device: "/dev/sda" }],
+      filesystems: [{ fs: "/dev/sda1", mount: "/" }]
+    });
+    nativeMock.getNetworkInfo.mockResolvedValue([{ iface: "eth0" }]);
+    nativeMock.getUsbDevices.mockResolvedValue([{ name: "Keyboard" }]);
+    nativeMock.getPciDevices.mockResolvedValue([{ type: "VGA" }]);
+    nativeMock.getInstalledSoftware.mockResolvedValue([{ name: "node", version: "24.0.0" }]);
+    nativeMock.getCpuTemperature.mockResolvedValue({ main: 45 });
+    nativeMock.getDiskIO.mockResolvedValue({ rIO: 100, wIO: 50 });
+    nativeMock.getNetworkStats.mockResolvedValue([{ iface: "eth0", rx_bytes: 10 }]);
   });
 
   it("creates a GoSeek instance", () => {
     expect(createGoSeek()).toBeInstanceOf(GoSeek);
   });
 
-  it("exposes capabilities", async () => {
+  it("exposes capabilities with zero-dependency note", async () => {
     const client = createGoSeek();
     const capabilities = await client.getCapabilities();
     expect(capabilities.runtime).toBe("node");
     expect(capabilities.sections).toContain("cpu");
+    expect(capabilities.optionalSections).toEqual(["software"]);
     expect(capabilities.metrics).toEqual([
       "cpu",
       "memory",
@@ -100,6 +109,7 @@ describe("Go-Seek public API", () => {
     expect(await client.getNetworkInfo()).toEqual([{ iface: "eth0" }]);
     expect(await client.getUsbDevices()).toEqual([{ name: "Keyboard" }]);
     expect(await client.getPciDevices()).toEqual([{ type: "VGA" }]);
+    expect(await client.getInstalledSoftware()).toEqual([{ name: "node", version: "24.0.0" }]);
     client.dispose();
   });
 
@@ -119,6 +129,7 @@ describe("Go-Seek public API", () => {
       () => client.getNetworkInfo(),
       () => client.getUsbDevices(),
       () => client.getPciDevices(),
+      () => client.getInstalledSoftware(),
       () => client.getSnapshot(),
       () => client.getElevatedSnapshot(),
       () => client.getMetrics(),
@@ -161,19 +172,39 @@ describe("Go-Seek public API", () => {
     client.dispose();
   });
 
-  it("rejects unknown section in collectSection", async () => {
+  it("rejects unknown section in collectSection and keeps software opt-in", async () => {
     expect(AVAILABLE_SECTIONS.length).toBe(10);
+    expect(OPTIONAL_SECTIONS).toEqual(["software"]);
+    expect(AVAILABLE_SECTIONS).not.toContain("software");
     await expect(collectSection("unknown")).rejects.toThrow(TypeError);
   });
 
+  it("parses Debian/Ubuntu dpkg status entries", () => {
+    const sample = [
+      "Package: curl",
+      "Status: install ok installed",
+      "Architecture: amd64",
+      "Version: 8.5.0-2ubuntu10",
+      "",
+      "Package: removed-pkg",
+      "Status: deinstall ok config-files",
+      "Architecture: amd64",
+      "Version: 1.0.0"
+    ].join("\n");
+
+    expect(parseDpkgStatus(sample)).toEqual([
+      { name: "curl", version: "8.5.0-2ubuntu10", arch: "amd64" }
+    ]);
+  });
+
   it("deduplicates sections and isolates failures in collectSnapshot", async () => {
-    siMock.bios.mockRejectedValueOnce(new Error("BIOS blocked"));
+    nativeMock.getBiosInfo.mockRejectedValueOnce(new Error("BIOS blocked"));
 
     const snapshot = await collectSnapshot({
       sections: ["cpu", "cpu", "bios", "nonexistent"]
     });
 
-    expect(siMock.cpu).toHaveBeenCalledTimes(1);
+    expect(nativeMock.getCpuInfo).toHaveBeenCalledTimes(1);
     expect(snapshot.cpu).toEqual({ available: true, data: { brand: "Test CPU", cores: 8 } });
     expect(snapshot.bios).toEqual({ available: false, error: "BIOS blocked" });
     expect(snapshot.nonexistent.available).toBe(false);
@@ -182,15 +213,21 @@ describe("Go-Seek public API", () => {
   });
 
   it("collects all metrics and isolates per-metric failures", async () => {
-    siMock.cpuTemperature.mockRejectedValueOnce(new Error("No thermal sensor"));
+    nativeMock.getCpuTemperature.mockRejectedValueOnce(new Error("No thermal sensor"));
 
     const metrics = await collectMetrics();
-    expect(metrics.cpu).toEqual({ available: true, data: { currentLoad: 12.5 } });
+    expect(metrics.cpu).toEqual({
+      available: true,
+      data: { avgLoad: 0.5, currentLoad: 12.5, cpus: [{ load: 12.5 }] }
+    });
     expect(metrics.memory).toEqual({ available: true, data: { total: 16_000, free: 8_000 } });
-    expect(metrics.cpuFrequency).toEqual({ available: true, data: { avg: 3.2 } });
+    expect(metrics.cpuFrequency).toEqual({
+      available: true,
+      data: { min: 3.0, max: 3.4, avg: 3.2, cores: [3.2] }
+    });
     expect(metrics.cpuTemperature).toEqual({ available: false, error: "No thermal sensor" });
     expect(metrics.diskIO).toEqual({ available: true, data: { rIO: 100, wIO: 50 } });
-    expect(metrics.network).toEqual({ available: true, data: [{ iface: "eth0", rx_sec: 10 }] });
+    expect(metrics.network).toEqual({ available: true, data: [{ iface: "eth0", rx_bytes: 10 }] });
     expect(metrics.metadata.collectedAt).toBeTruthy();
   });
 });

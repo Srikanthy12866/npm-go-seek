@@ -11,6 +11,5 @@ export default {
   sourcemap: true,
   dts: false,
   splitting: false,
-  bundle: true,
-  external: ["systeminformation"]
+  bundle: true
 };
