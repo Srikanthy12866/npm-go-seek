@@ -1,10 +1,10 @@
 {
   "name": "go-seek",
-  "version": "0.1.4",
+  "version": "1.0.0",
   "description": "Cross-platform operating-system and hardware information utilities for Node.js, Electron, and browsers.",
   "license": "MIT",
   "type": "module",
-  "versionName": "sniffer",
+  "versionName": "black-cat",
   "engines": {
     "node": ">=20"
   },
