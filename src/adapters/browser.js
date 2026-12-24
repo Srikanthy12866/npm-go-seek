@@ -2,8 +2,8 @@
  * Browser adapter. Browser APIs expose only privacy-preserving, limited hints;
  * they cannot provide unrestricted motherboard, BIOS, USB, PCI or disk inventory.
  */
-export class BrowserGoSeek {
-  async getCapabilities() {
+export function createBrowserGoSeek() {
+  async function getCapabilities() {
     const nav = /** @type {(Navigator & { userAgentData?: { platform?: string }, deviceMemory?: number }) | undefined} */ (
       globalThis.navigator
     );
@@ -19,7 +19,7 @@ export class BrowserGoSeek {
     };
   }
 
-  async getSnapshot() {
+  async function getSnapshot() {
     const nav = /** @type {(Navigator & { userAgentData?: { platform?: string }, deviceMemory?: number }) | undefined} */ (
       globalThis.navigator
     );
@@ -46,26 +46,43 @@ export class BrowserGoSeek {
     };
   }
 
-  async getSystemInfo() {
-    const snapshot = await this.getSnapshot();
+  async function getSystemInfo() {
+    const snapshot = await getSnapshot();
     return snapshot.system.data;
   }
 
-  async getCpuInfo() {
-    const snapshot = await this.getSnapshot();
+  async function getCpuInfo() {
+    const snapshot = await getSnapshot();
     return snapshot.cpu.data;
   }
 
-  async getMetrics() {
+  async function getMetrics() {
     return {
       metadata: { runtime: "browser", collectedAt: new Date().toISOString() },
       note: "Detailed host metrics are not available through standard browser APIs."
     };
   }
 
-  dispose() {}
+  function dispose() {}
+
+  return {
+    getCapabilities,
+    getSnapshot,
+    getSystemInfo,
+    getCpuInfo,
+    getMetrics,
+    dispose
+  };
+}
+
+/**
+ * Function-based factory alias for createBrowserGoSeek.
+ * Works both with and without `new`.
+ */
+export function BrowserGoSeek() {
+  return createBrowserGoSeek();
 }
 
 export function createGoSeek() {
-  return new BrowserGoSeek();
+  return createBrowserGoSeek();
 }

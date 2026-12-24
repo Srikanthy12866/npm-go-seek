@@ -4,7 +4,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import { GoSeekError, asErrorInfo } from "./errors.js";
+import { createGoSeekError, isGoSeekError, asErrorInfo } from "./errors.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -444,7 +444,7 @@ export async function collectElevatedSnapshot({
 } = {}) {
   const platform = process.platform;
   if (platform !== "win32" && platform !== "darwin" && platform !== "linux") {
-    throw new GoSeekError(`Elevated collection is not supported on platform: ${platform}`, {
+    throw createGoSeekError(`Elevated collection is not supported on platform: ${platform}`, {
       code: "UNSUPPORTED_PLATFORM"
     });
   }
@@ -457,7 +457,7 @@ export async function collectElevatedSnapshot({
   if (typeof confirm === "function") {
     const approved = await confirm();
     if (!approved) {
-      throw new GoSeekError("User declined elevated hardware access.", {
+      throw createGoSeekError("User declined elevated hardware access.", {
         code: "PERMISSION_DENIED"
       });
     }
@@ -554,14 +554,14 @@ export async function collectElevatedSnapshot({
       }
     };
   } catch (error) {
-    if (error instanceof GoSeekError) throw error;
+    if (isGoSeekError(error)) throw error;
     if (isPermissionDeniedError(error)) {
-      throw new GoSeekError("Elevated access was denied, cancelled, or unavailable for this user.", {
+      throw createGoSeekError("Elevated access was denied, cancelled, or unavailable for this user.", {
         code: "PERMISSION_DENIED",
         cause: error
       });
     }
-    throw new GoSeekError(
+    throw createGoSeekError(
       `Failed to collect elevated snapshot: ${error instanceof Error ? error.message : String(error)}`,
       { code: "ELEVATED_COLLECTION_FAILED", cause: error }
     );
