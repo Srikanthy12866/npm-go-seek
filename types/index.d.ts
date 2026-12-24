@@ -45,14 +45,22 @@ export interface GoSeekSnapshot {
   };
 }
 
-export class GoSeekMonitor extends EventEmitter {
+export interface GoSeekMonitor extends EventEmitter {
   readonly running: boolean;
   start(): this;
   stop(): this;
   dispose(): void;
 }
 
-export class GoSeek {
+export interface GoSeekMonitorFactory {
+  (options?: MonitoringOptions): GoSeekMonitor;
+  new (options?: MonitoringOptions): GoSeekMonitor;
+}
+
+export declare const GoSeekMonitor: GoSeekMonitorFactory;
+export declare function createGoSeekMonitor(options?: MonitoringOptions): GoSeekMonitor;
+
+export interface GoSeek {
   getSystemInfo(): Promise<unknown>;
   getCpuInfo(): Promise<unknown>;
   getMemoryInfo(): Promise<unknown>;
@@ -74,10 +82,33 @@ export class GoSeek {
   dispose(): void;
 }
 
+export interface GoSeekFactory {
+  (): GoSeek;
+  new (): GoSeek;
+}
+
+export declare const GoSeek: GoSeekFactory;
+
 export const ELEVATED_SECTIONS: readonly string[];
 
-export class GoSeekError extends Error {
+export interface GoSeekErrorOptions {
+  code?: string;
+  cause?: unknown;
+}
+
+export interface GoSeekError extends Error {
+  name: "GoSeekError";
   code: string;
 }
+
+export interface GoSeekErrorConstructor {
+  (message: string, options?: GoSeekErrorOptions): GoSeekError;
+  new (message: string, options?: GoSeekErrorOptions): GoSeekError;
+  readonly prototype: GoSeekError;
+}
+
+export declare const GoSeekError: GoSeekErrorConstructor;
+export declare function createGoSeekError(message: string, options?: GoSeekErrorOptions): GoSeekError;
+export declare function isGoSeekError(value: unknown): value is GoSeekError;
 
 export function createGoSeek(): GoSeek;
