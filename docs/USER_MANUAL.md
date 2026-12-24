@@ -1,6 +1,6 @@
 # Go-Seek User Manual
 
-**Package:** `go-seek` (v0.1.4 · codename `sniffer`)  
+**Package:** `go-seek` (v1.0.0 · codename `black-cat`)  
 **Runtime:** Node.js ≥ 20, Electron (Main / UtilityProcess), and Browser (`go-seek/browser`)  
 **Runtime Dependencies:** `0` (pure Node.js built-ins + native OS interfaces)
 

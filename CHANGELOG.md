@@ -1,5 +1,36 @@
 # Changelog
 
+## 1.0.0 LTS (30 months)
+
+> **Major Release (`black-cat`):** Zero-dependency native OS collectors, function-based factory architecture, and a complete Network, DNS, Connectivity, and Advanced Network diagnostics suite.
+
+### Major Architectural & Breaking Changes
+
+```diff
++ Zero runtime dependencies — replaced third-party `systeminformation` with native Node.js built-ins and OS interfaces (/proc, /sys, PowerShell/WMI, sysctl/system_profiler)
++ Function-based factory architecture — refactored GoSeek, GoSeekMonitor, GoSeekError, and BrowserGoSeek from ES classes to factories (`createGoSeek`, `createGoSeekMonitor`, `createGoSeekError`, `isGoSeekError`, `createBrowserGoSeek`) while preserving `new` and `instanceof` compatibility
++ Conditional package exports — `"go-seek"` resolves to `dist/index.js` in Node.js/Electron and `dist/browser.js` in browser bundlers; `"go-seek/browser"` exposes the browser-safe adapter explicitly
+```
+
+### Newly Added Network & Diagnostics APIs (26 Exports)
+
+```diff
++ Basic & IPv4/IPv6: getBasicNetworkInfo(), getIpAddresses(options?)
++ DNS: lookupDns(hostname, options?), getDnsRecords(hostname, options?), reverseDnsLookup(ip), getDnsServers(), DNS_RECORD_TYPES
++ Connectivity: checkTcpConnectivity(options), checkPortAccessibility(host, port, options?), checkHttpConnectivity(options), checkHttpsConnectivity(options)
++ Public Network (opt-in): getPublicIp(options?), getPublicNetworkInfo(options?)
++ Advanced Network: getAdvancedNetworkInfo(options?), getDefaultGateway(), getRoutingTable(), getDnsConfig(), getWifiInfo(), getLinkSpeeds(), getNetworkAdapters(), getActiveConnections(), getListeningPorts(), getFirewallRules(), BASIC_ADVANCED_NETWORK_SECTIONS, ALL_ADVANCED_NETWORK_SECTIONS
+```
+
+### Documentation, Types & CI
+
+```diff
++ Added complete User Manual (`docs/USER_MANUAL.md`) and updated `README.md` with full 54-API Browser (FE) and OS Support (Node.js) reference tables
++ Updated bundled TypeScript definitions (`types/index.d.ts`, `types/browser.d.ts`) for all 1.0.0 exports and network result types
++ Expanded Vitest coverage (`tests/native.test.js`, `tests/network.test.js`, `tests/elevated.test.js`, `tests/browser.test.js`, `tests/core.test.js`, `tests/monitor.test.js`)
++ Added GitHub Actions workflow concurrency groups to cancel stale branch runs
+```
+
 ## 0.1.3
 
 > [!TIP]
