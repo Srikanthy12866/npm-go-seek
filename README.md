@@ -722,7 +722,30 @@ monitor.stop();
 
 A collection cycle is skipped if the previous cycle is still running; this prevents overlapping metric requests.
 
-## 6. Lifecycle methods
+## 6. Network information & diagnostics APIs
+
+Available both as methods on `createGoSeek()` and as standalone named exports from `"go-seek"` (zero runtime dependencies, cross-platform across Linux, Windows, macOS, and Electron):
+
+| Category | Functions | Description |
+|---|---|---|
+| Basic & IP | `getBasicNetworkInfo()`, `getIpAddresses(options?)` | Hostname, OS, arch, network interfaces, MAC addresses, IPv4 & IPv6 addresses, subnet mask, CIDR, family, internal flag, and IPv6 `scopeid`. |
+| DNS | `lookupDns(host, options?)`, `getDnsRecords(host, options?)`, `reverseDnsLookup(ip)`, `getDnsServers()` | OS DNS lookup, `A`/`AAAA`/`MX`/`TXT`/`NS`/`CNAME`/`SOA`/`SRV` records with per-record failure isolation, reverse PTR lookup, and configured DNS servers. |
+| Connectivity | `checkTcpConnectivity(options)`, `checkPortAccessibility(host, port, options?)`, `checkHttpConnectivity(options)`, `checkHttpsConnectivity(options)` | TCP/HTTP/HTTPS reachability, remote port checks, timeout handling, connection status (`reachable` / `timeout` / `unreachable`), and latency in milliseconds. |
+| Public network | `getPublicIp(options?)`, `getPublicNetworkInfo(options?)` | Opt-in outbound lookups (via Node's built-in `fetch`, configurable endpoints) for Public IPv4, Public IPv6, geolocation, ISP, ASN, and country. |
+| Advanced network | `getAdvancedNetworkInfo({ mode?, sections? })`, `getDefaultGateway()`, `getRoutingTable()`, `getDnsConfig()`, `getWifiInfo()`, `getLinkSpeeds()`, `getNetworkAdapters()`, `getActiveConnections()`, `getListeningPorts()`, `getFirewallRules()` | Default gateway, routing table, DNS config/search domains, Wi-Fi SSID/signal/link speed, Ethernet link speed, adapter manufacturer/driver, stats, active connections, listening ports, and best-effort firewall rules. `mode: "basic"` (default) runs without admin permissions; `mode: "advanced"` includes permission-dependent sections (such as `firewall`) without prompting for user approval. |
+
+```js
+import { createGoSeek } from "go-seek";
+
+const goSeek = createGoSeek();
+const ips = goSeek.getIpAddresses({ includeInternal: false });
+const dns = await goSeek.getDnsRecords("example.com", { types: ["A", "AAAA", "MX"] });
+const tcp = await goSeek.checkTcpConnectivity({ host: "example.com", port: 443, timeout: 3000 });
+const net = await goSeek.getAdvancedNetworkInfo({ mode: "basic" });
+goSeek.dispose();
+```
+
+## 7. Lifecycle methods
 
 | Function | Parameters | Return | Description |
 |---|---|---|---|

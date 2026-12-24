@@ -1,5 +1,10 @@
 # Go-Seek Repository Rules
 
+## Git Safety
+- Never force-push (`git push --force`, `-f`, or `--force-with-lease`) any change to any branch, and do not suggest force-pushing as a default/recommended option.
+- Always use history-preserving operations (such as `git revert` + normal `git push`) when undoing pushed commits.
+- Do not suggest using commands like `git reset --hard`, `git rebase`, or any operation that rewrites published history in place.
+
 ## Release & Version Management
 - Always bump `version` in `package.json` for every release and keep `package-lock.json` in sync (required for `npm ci` in CI).
 - Update `CHANGELOG.md` and create/align the matching `v<version>` git tag when releasing.
