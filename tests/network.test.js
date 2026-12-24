@@ -53,9 +53,12 @@ import {
   parseNetstatConnections
 } from "../src/core/network/advanced.js";
 
+import { logResult } from "./logHelper.js";
+
 describe("Network Information — Sections 1 & 2 (Basic & IPv4/IPv6)", () => {
   it("returns basic system and network interface metadata", () => {
     const info = getBasicNetworkInfo();
+    logResult("getBasicNetworkInfo", info);
     expect(typeof info.hostname).toBe("string");
     expect(info.os.platform).toBe(process.platform);
     expect(info.arch).toBe(process.arch);
@@ -71,6 +74,7 @@ describe("Network Information — Sections 1 & 2 (Basic & IPv4/IPv6)", () => {
 
   it("returns detailed IPv4 and IPv6 records and supports filtering & validation", () => {
     const all = getIpAddresses();
+    logResult("getIpAddresses", all);
     expect(Array.isArray(all.ipv4)).toBe(true);
     expect(Array.isArray(all.ipv6)).toBe(true);
     expect(all.all.length).toBe(all.ipv4.length + all.ipv6.length);
@@ -119,12 +123,14 @@ describe("Network Information — Section 3 (DNS)", () => {
     expect(DNS_RECORD_TYPES).toEqual(["A", "AAAA", "MX", "TXT", "NS", "CNAME", "SOA", "SRV"]);
 
     const lookedUp = await lookupDns("example.com");
+    logResult("lookupDns", lookedUp);
     expect(lookedUp.hostname).toBe("example.com");
     expect(lookedUp.addresses).toHaveLength(2);
     expect(lookedUp.addresses[0]).toEqual({ address: "93.184.216.34", family: "IPv4" });
     expect(lookedUp.addresses[1].family).toBe("IPv6");
 
     const records = await getDnsRecords("example.com");
+    logResult("getDnsRecords", records);
     expect(records.records.A).toEqual({ available: true, data: ["93.184.216.34"] });
     expect(records.records.AAAA.available).toBe(true);
     expect(records.records.MX.available).toBe(true);
@@ -135,9 +141,12 @@ describe("Network Information — Section 3 (DNS)", () => {
     expect(records.records.SRV).toEqual({ available: false, error: "ENODATA" });
 
     const reversed = await reverseDnsLookup("8.8.8.8");
+    logResult("reverseDnsLookup", reversed);
     expect(reversed).toEqual({ ip: "8.8.8.8", family: "IPv4", hostnames: ["dns.google"] });
 
-    expect(getDnsServers()).toEqual(["8.8.8.8", "1.1.1.1"]);
+    const servers = getDnsServers();
+    logResult("getDnsServers", servers);
+    expect(servers).toEqual(["8.8.8.8", "1.1.1.1"]);
   });
 
   it("validates DNS inputs and rejects invalid hostnames, IPs, and record types", async () => {
@@ -167,12 +176,14 @@ describe("Network Information — Section 4 (Connectivity)", () => {
 
     try {
       const tcp = await checkTcpConnectivity({ host: "127.0.0.1", port, timeout: 2000 });
+      logResult("checkTcpConnectivity", tcp);
       expect(tcp.connected).toBe(true);
       expect(tcp.status).toBe("reachable");
       expect(tcp.protocol).toBe("tcp");
       expect(typeof tcp.latencyMs).toBe("number");
 
       const portCheck = await checkPortAccessibility("127.0.0.1", port, { timeout: 2000 });
+      logResult("checkPortAccessibility (open)", portCheck);
       expect(portCheck.accessible).toBe(true);
       expect(portCheck.status).toBe("reachable");
     } finally {
@@ -180,6 +191,7 @@ describe("Network Information — Section 4 (Connectivity)", () => {
     }
 
     const closed = await checkPortAccessibility("127.0.0.1", port, { timeout: 1500 });
+    logResult("checkPortAccessibility (closed)", closed);
     expect(closed.accessible).toBe(false);
     expect(["unreachable", "timeout"]).toContain(closed.status);
   });
@@ -191,11 +203,13 @@ describe("Network Information — Section 4 (Connectivity)", () => {
     );
 
     const http = await checkHttpConnectivity({ url: "http://example.com", timeout: 2000 });
+    logResult("checkHttpConnectivity", http);
     expect(http.connected).toBe(true);
     expect(http.protocol).toBe("http");
     expect(http.statusCode).toBe(200);
 
     const https = await checkHttpsConnectivity({ url: "https://example.com", timeout: 2000 });
+    logResult("checkHttpsConnectivity", https);
     expect(https.connected).toBe(true);
     expect(https.protocol).toBe("https");
     expect(https.status).toBe("reachable");
@@ -261,10 +275,12 @@ describe("Network Information — Section 5 (Public Network)", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     const ipOnly = await getPublicIp({ family: "IPv4" });
+    logResult("getPublicIp", ipOnly);
     expect(ipOnly.ipv4).toEqual({ available: true, data: "203.0.113.10" });
     expect(ipOnly.ipv6).toBeUndefined();
 
     const info = await getPublicNetworkInfo();
+    logResult("getPublicNetworkInfo", info);
     expect(info.ipv4).toEqual({ available: true, data: "203.0.113.10" });
     expect(info.ipv6).toEqual({ available: true, data: "2001:db8::1" });
     expect(info.geolocation.available).toBe(true);
@@ -368,11 +384,13 @@ describe("Network Information — Sections 6, 7 & 8 (Advanced Parsers, Modes, Cl
     expect(ALL_ADVANCED_NETWORK_SECTIONS).toContain("firewall");
 
     const basic = await getAdvancedNetworkInfo({ mode: "basic", sections: ["dnsConfig"] });
+    logResult("getAdvancedNetworkInfo (basic)", basic);
     expect(basic.dnsConfig?.available).toBe(true);
     expect(basic.firewall).toBeUndefined();
     expect(basic.metadata.mode).toBe("basic");
 
     const advanced = await getAdvancedNetworkInfo({ mode: "advanced", sections: ["dnsConfig", "firewall"] });
+    logResult("getAdvancedNetworkInfo (advanced)", advanced);
     expect(advanced.dnsConfig?.available).toBe(true);
     expect(typeof advanced.firewall?.available).toBe("boolean");
     expect(advanced.metadata.mode).toBe("advanced");

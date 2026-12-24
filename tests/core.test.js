@@ -40,6 +40,7 @@ vi.mock("../src/core/elevated.js", async (importOriginal) => {
 });
 
 import { createGoSeek, GoSeek, GoSeekError, createGoSeekError, isGoSeekError } from "../src/index.js";
+import { logResult } from "./logHelper.js";
 import { asErrorInfo } from "../src/core/errors.js";
 import { detectRuntime } from "../src/core/runtime.js";
 import {
@@ -86,6 +87,7 @@ describe("Go-Seek public API", () => {
   it("exposes capabilities with zero-dependency note", async () => {
     const client = createGoSeek();
     const capabilities = await client.getCapabilities();
+    logResult("getCapabilities", capabilities);
     expect(capabilities.runtime).toBe("node");
     expect(capabilities.sections).toContain("cpu");
     expect(capabilities.optionalSections).toEqual(["software"]);
@@ -102,20 +104,34 @@ describe("Go-Seek public API", () => {
 
   it("collects every individual section via GoSeek methods", async () => {
     const client = createGoSeek();
-    expect(await client.getSystemInfo()).toEqual({ platform: "linux", distro: "Ubuntu" });
-    expect(await client.getCpuInfo()).toEqual({ brand: "Test CPU", cores: 8 });
-    expect(await client.getMemoryInfo()).toEqual({ total: 16_000, free: 8_000 });
-    expect(await client.getMotherboardInfo()).toEqual({ manufacturer: "TestBoard" });
-    expect(await client.getBiosInfo()).toEqual({ vendor: "TestBIOS", version: "1.0" });
-    expect(await client.getGpuInfo()).toEqual({ controllers: [], displays: [] });
-    expect(await client.getDiskInfo()).toEqual({
+    const sections = {
+      system: await client.getSystemInfo(),
+      cpu: await client.getCpuInfo(),
+      memory: await client.getMemoryInfo(),
+      motherboard: await client.getMotherboardInfo(),
+      bios: await client.getBiosInfo(),
+      gpu: await client.getGpuInfo(),
+      disks: await client.getDiskInfo(),
+      network: await client.getNetworkInfo(),
+      usb: await client.getUsbDevices(),
+      pci: await client.getPciDevices(),
+      software: await client.getInstalledSoftware()
+    };
+    logResult("individualSections", sections);
+    expect(sections.system).toEqual({ platform: "linux", distro: "Ubuntu" });
+    expect(sections.cpu).toEqual({ brand: "Test CPU", cores: 8 });
+    expect(sections.memory).toEqual({ total: 16_000, free: 8_000 });
+    expect(sections.motherboard).toEqual({ manufacturer: "TestBoard" });
+    expect(sections.bios).toEqual({ vendor: "TestBIOS", version: "1.0" });
+    expect(sections.gpu).toEqual({ controllers: [], displays: [] });
+    expect(sections.disks).toEqual({
       layout: [{ device: "/dev/sda" }],
       filesystems: [{ fs: "/dev/sda1", mount: "/" }]
     });
-    expect(await client.getNetworkInfo()).toEqual([{ iface: "eth0" }]);
-    expect(await client.getUsbDevices()).toEqual([{ name: "Keyboard" }]);
-    expect(await client.getPciDevices()).toEqual([{ type: "VGA" }]);
-    expect(await client.getInstalledSoftware()).toEqual([{ name: "node", version: "24.0.0" }]);
+    expect(sections.network).toEqual([{ iface: "eth0" }]);
+    expect(sections.usb).toEqual([{ name: "Keyboard" }]);
+    expect(sections.pci).toEqual([{ type: "VGA" }]);
+    expect(sections.software).toEqual([{ name: "node", version: "24.0.0" }]);
     client.dispose();
   });
 
@@ -198,7 +214,9 @@ describe("Go-Seek public API", () => {
       "Version: 1.0.0"
     ].join("\n");
 
-    expect(parseDpkgStatus(sample)).toEqual([
+    const parsed = parseDpkgStatus(sample);
+    logResult("parseDpkgStatus", parsed);
+    expect(parsed).toEqual([
       { name: "curl", version: "8.5.0-2ubuntu10", arch: "amd64" }
     ]);
   });
@@ -209,6 +227,7 @@ describe("Go-Seek public API", () => {
     const snapshot = await collectSnapshot({
       sections: ["cpu", "cpu", "bios", "nonexistent"]
     });
+    logResult("collectSnapshot", snapshot);
 
     expect(nativeMock.getCpuInfo).toHaveBeenCalledTimes(1);
     expect(snapshot.cpu).toEqual({ available: true, data: { brand: "Test CPU", cores: 8 } });
@@ -222,6 +241,7 @@ describe("Go-Seek public API", () => {
     nativeMock.getCpuTemperature.mockRejectedValueOnce(new Error("No thermal sensor"));
 
     const metrics = await collectMetrics();
+    logResult("collectMetrics", metrics);
     expect(metrics.cpu).toEqual({
       available: true,
       data: { avgLoad: 0.5, currentLoad: 12.5, cpus: [{ load: 12.5 }] }
@@ -266,6 +286,8 @@ describe("Errors & runtime helpers", () => {
   });
 
   it("detects node runtime", () => {
-    expect(detectRuntime()).toBe("node");
+    const runtime = detectRuntime();
+    logResult("detectRuntime", runtime);
+    expect(runtime).toBe("node");
   });
 });

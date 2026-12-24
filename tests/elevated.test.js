@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import { createGoSeek, GoSeekError, ELEVATED_SECTIONS } from "../src/index.js";
+import { logResult } from "./logHelper.js";
 import {
   buildWindowsScript,
   buildPosixScript,
@@ -18,6 +19,7 @@ describe("Elevated snapshot", () => {
   it("reports elevatedSnapshot capability on desktop/server OSes", async () => {
     const client = createGoSeek();
     const caps = await client.getCapabilities();
+    logResult("elevated.getCapabilities", caps);
     expect(caps.elevatedSnapshot).toBe(true);
     client.dispose();
   });
@@ -89,6 +91,7 @@ describe("Elevated snapshot", () => {
     ].join("\n");
 
     const parsed = parsePosixOutput(sample, boundary, ["bios", "disks", "usb"], "linux");
+    logResult("elevated.parsePosixOutput (linux)", parsed);
     expect(parsed.bios).toEqual({
       available: true,
       data: { bios_vendor: "American Megatrends", bios_version: "1.2.3" }
@@ -115,6 +118,7 @@ describe("Elevated snapshot", () => {
 
     const sample = `\n${boundary}:bios\n{"SPHardwareDataType":[{"machine_model":"Mac14,2"}]}`;
     const parsed = parsePosixOutput(sample, boundary, ["bios", "motherboard"], "darwin");
+    logResult("elevated.parsePosixOutput (darwin)", parsed);
     expect(parsed.bios.available).toBe(true);
     expect(parsed.motherboard.available).toBe(true);
     expect(parsed.motherboard.data).toEqual(parsed.bios.data);
