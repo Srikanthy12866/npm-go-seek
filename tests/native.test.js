@@ -11,6 +11,7 @@ import {
   getSystemFromOs
 } from "../src/core/native/helpers.js";
 import { getNativeProvider } from "../src/core/native/index.js";
+import { logResult } from "./logHelper.js";
 
 describe("Native Node.js helpers", () => {
   it("normalizes values with toArray", () => {
@@ -22,7 +23,9 @@ describe("Native Node.js helpers", () => {
 
   it("parses key=value text lines", () => {
     const text = 'NAME="Ubuntu"\nVERSION_ID=24.04\n# comment\nEMPTY=';
-    expect(parseKeyValues(text)).toEqual({
+    const parsed = parseKeyValues(text);
+    logResult("parseKeyValues", parsed);
+    expect(parsed).toEqual({
       NAME: "Ubuntu",
       VERSION_ID: "24.04",
       EMPTY: ""
@@ -31,19 +34,23 @@ describe("Native Node.js helpers", () => {
 
   it("returns basic OS, CPU, memory, and network data without subprocesses", () => {
     const sys = getSystemFromOs();
+    logResult("getSystemFromOs", sys);
     expect(sys.platform).toBe(process.platform);
     expect(sys.arch).toBe(process.arch);
     expect(typeof sys.hostname).toBe("string");
 
     const cpu = getCpuFromOs();
+    logResult("getCpuFromOs", cpu);
     expect(cpu.cores).toBeGreaterThan(0);
 
     const mem = getMemoryFromOs();
+    logResult("getMemoryFromOs", mem);
     expect(mem.total).toBeGreaterThan(0);
     expect(mem.free).toBeGreaterThanOrEqual(0);
     expect(mem.used).toBeGreaterThanOrEqual(0);
 
     const nets = getNetworkInterfacesFromOs();
+    logResult("getNetworkInterfacesFromOs", nets);
     expect(Array.isArray(nets)).toBe(true);
   });
 
@@ -55,10 +62,12 @@ describe("Native Node.js helpers", () => {
     expect(first.cpus.length).toBeGreaterThan(0);
 
     const second = getCpuLoadFromOs();
+    logResult("getCpuLoadFromOs", second);
     expect(second.currentLoad).toBeGreaterThanOrEqual(0);
     expect(second.currentLoad).toBeLessThanOrEqual(100);
 
     const speed = getCpuSpeedFromOs();
+    logResult("getCpuSpeedFromOs", speed);
     expect(speed.avg).toBeGreaterThanOrEqual(0);
     expect(speed.cores.length).toBeGreaterThan(0);
   });

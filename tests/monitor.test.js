@@ -13,6 +13,7 @@ vi.mock("../src/core/collector.js", async (importOriginal) => {
 });
 
 import { createGoSeekMonitor, GoSeekMonitor, createGoSeek } from "../src/index.js";
+import { logResult } from "./logHelper.js";
 
 describe("GoSeekMonitor", () => {
   beforeEach(() => {
@@ -59,6 +60,11 @@ describe("GoSeekMonitor", () => {
 
     await vi.advanceTimersByTimeAsync(1000);
     expect(metrics).toHaveBeenCalledTimes(2);
+    logResult("monitor.events", {
+      started: started.mock.calls.map((c) => c[0]),
+      metricsCount: metrics.mock.calls.length,
+      lastMetrics: metrics.mock.calls.at(-1)?.[0]
+    });
 
     monitor.stop();
     monitor.stop();

@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { createGoSeek, createBrowserGoSeek, BrowserGoSeek } from "../src/adapters/browser.js";
+import { logResult } from "./logHelper.js";
 
 describe("Browser adapter", () => {
   afterEach(() => {
@@ -9,6 +10,7 @@ describe("Browser adapter", () => {
   it("returns limited browser capabilities", async () => {
     const client = createGoSeek();
     const capabilities = await client.getCapabilities();
+    logResult("browser.getCapabilities", capabilities);
     expect(capabilities.runtime).toBe("browser");
     expect(capabilities.sections).toEqual(["system", "cpu"]);
     expect(capabilities.unsupported).toContain("bios");
@@ -18,6 +20,7 @@ describe("Browser adapter", () => {
   it("returns a snapshot without requiring privileged APIs", async () => {
     const client = createGoSeek();
     const snapshot = await client.getSnapshot();
+    logResult("browser.getSnapshot", snapshot);
     expect(snapshot.metadata.runtime).toBe("browser");
     expect(snapshot.system.available).toBe(true);
     expect(snapshot.cpu.available).toBe(true);
@@ -47,6 +50,7 @@ describe("Browser adapter", () => {
     expect(await client.getCpuInfo()).toEqual({ logicalCores: 12 });
 
     const snapshot = await client.getSnapshot();
+    logResult("browser.getSnapshot", snapshot);
     expect(snapshot.memory).toEqual({
       available: true,
       data: { approximateDeviceMemoryGB: 8 }
@@ -61,6 +65,7 @@ describe("Browser adapter", () => {
 
     const client = createGoSeek();
     const snapshot = await client.getSnapshot();
+    logResult("browser.getSnapshot", snapshot);
     expect(snapshot.memory).toEqual({
       available: false,
       data: { approximateDeviceMemoryGB: null }
@@ -71,6 +76,7 @@ describe("Browser adapter", () => {
   it("returns browser note for getMetrics and no-op dispose", async () => {
     const client = createGoSeek();
     const metrics = await client.getMetrics();
+    logResult("browser.getMetrics", metrics);
     expect(metrics.metadata.runtime).toBe("browser");
     expect(metrics.note).toMatch(/not available/i);
     expect(() => client.dispose()).not.toThrow();

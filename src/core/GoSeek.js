@@ -6,6 +6,30 @@ import {
 } from "./collector.js";
 import { collectElevatedSnapshot, ELEVATED_SECTIONS } from "./elevated.js";
 import { createGoSeekMonitor } from "../monitoring/monitor.js";
+import {
+  getBasicNetworkInfo,
+  getIpAddresses,
+  lookupDns,
+  getDnsRecords,
+  reverseDnsLookup,
+  getDnsServers,
+  checkTcpConnectivity,
+  checkPortAccessibility,
+  checkHttpConnectivity,
+  checkHttpsConnectivity,
+  getPublicIp,
+  getPublicNetworkInfo,
+  getDefaultGateway,
+  getRoutingTable,
+  getDnsConfig,
+  getWifiInfo,
+  getLinkSpeeds,
+  getNetworkAdapters,
+  getActiveConnections,
+  getListeningPorts,
+  getFirewallRules,
+  getAdvancedNetworkInfo
+} from "./network/index.js";
 
 /**
  * Create a function-based Go-Seek host information client.
@@ -45,6 +69,54 @@ export function createGoSeek() {
     async getUsbDevices() { assertActive(); return collectSection("usb"); },
     async getPciDevices() { assertActive(); return collectSection("pci"); },
     async getInstalledSoftware() { assertActive(); return collectSection("software"); },
+
+    // Network Information APIs (Issue #1: Basic, IPv4/IPv6, DNS, Connectivity, Public, Advanced)
+    getBasicNetworkInfo() { assertActive(); return getBasicNetworkInfo(); },
+    /** @param {Parameters<typeof getIpAddresses>[0]} [options] */
+    getIpAddresses(options) { assertActive(); return getIpAddresses(options); },
+    /**
+     * @param {string} hostname
+     * @param {Parameters<typeof lookupDns>[1]} [options]
+     */
+    async lookupDns(hostname, options) { assertActive(); return lookupDns(hostname, options); },
+    /**
+     * @param {string} hostname
+     * @param {Parameters<typeof getDnsRecords>[1]} [options]
+     */
+    async getDnsRecords(hostname, options) { assertActive(); return getDnsRecords(hostname, options); },
+    /** @param {string} ip */
+    async reverseDnsLookup(ip) { assertActive(); return reverseDnsLookup(ip); },
+    getDnsServers() { assertActive(); return getDnsServers(); },
+    /** @param {Parameters<typeof checkTcpConnectivity>[0]} options */
+    async checkTcpConnectivity(options) { assertActive(); return checkTcpConnectivity(options); },
+    /**
+     * @param {string} host
+     * @param {number} port
+     * @param {Parameters<typeof checkPortAccessibility>[2]} [options]
+     */
+    async checkPortAccessibility(host, port, options) {
+      assertActive();
+      return checkPortAccessibility(host, port, options);
+    },
+    /** @param {Parameters<typeof checkHttpConnectivity>[0]} options */
+    async checkHttpConnectivity(options) { assertActive(); return checkHttpConnectivity(options); },
+    /** @param {Parameters<typeof checkHttpsConnectivity>[0]} options */
+    async checkHttpsConnectivity(options) { assertActive(); return checkHttpsConnectivity(options); },
+    /** @param {Parameters<typeof getPublicIp>[0]} [options] */
+    async getPublicIp(options) { assertActive(); return getPublicIp(options); },
+    /** @param {Parameters<typeof getPublicNetworkInfo>[0]} [options] */
+    async getPublicNetworkInfo(options) { assertActive(); return getPublicNetworkInfo(options); },
+    async getDefaultGateway() { assertActive(); return getDefaultGateway(); },
+    async getRoutingTable() { assertActive(); return getRoutingTable(); },
+    async getDnsConfig() { assertActive(); return getDnsConfig(); },
+    async getWifiInfo() { assertActive(); return getWifiInfo(); },
+    async getLinkSpeeds() { assertActive(); return getLinkSpeeds(); },
+    async getNetworkAdapters() { assertActive(); return getNetworkAdapters(); },
+    async getActiveConnections() { assertActive(); return getActiveConnections(); },
+    async getListeningPorts() { assertActive(); return getListeningPorts(); },
+    async getFirewallRules() { assertActive(); return getFirewallRules(); },
+    /** @param {Parameters<typeof getAdvancedNetworkInfo>[0]} [options] */
+    async getAdvancedNetworkInfo(options) { assertActive(); return getAdvancedNetworkInfo(options); },
 
     /** @param {{ sections?: readonly string[] }} [options] */
     async getSnapshot(options) {

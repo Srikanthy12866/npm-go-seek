@@ -1,8 +1,16 @@
 # API reference
 
-## createGoSeek()
+## createGoSeek() / GoSeek()
 
-Returns a new host collector client.
+Returns a new function-based host collector client.
+
+## createGoSeekMonitor({ interval = 2000 }) / GoSeekMonitor({ interval = 2000 })
+
+Creates a standalone function-based `EventEmitter` monitor for periodic metrics polling.
+
+## createGoSeekError(message, { code?, cause? }) / GoSeekError(...) / isGoSeekError(value)
+
+Creates and checks `GoSeekError` instances (`instanceof GoSeekError` and `instanceof Error` are both preserved).
 
 ## getSnapshot({ sections? })
 
@@ -29,6 +37,16 @@ Minimum interval: 500 ms. Call `monitor.stop()` to stop.
 ## getCapabilities()
 
 Returns runtime, platform, architecture and collector names. Capabilities indicate what the library attempts to collect; they do not guarantee hardware or permission availability.
+
+## Network information & diagnostics APIs
+
+Available on `createGoSeek()` instances and as standalone exports:
+
+- **Basic & IPv4/IPv6:** `getBasicNetworkInfo()`, `getIpAddresses({ family?, includeInternal?, interfaceName? })`
+- **DNS:** `lookupDns(hostname, { family?, all? })`, `getDnsRecords(hostname, { types? })`, `reverseDnsLookup(ip)`, `getDnsServers()`
+- **Connectivity:** `checkTcpConnectivity({ host, port, timeout? })`, `checkPortAccessibility(host, port, { timeout? })`, `checkHttpConnectivity({ url, method?, timeout?, headers? })`, `checkHttpsConnectivity({ url, method?, timeout?, headers? })`
+- **Public network (opt-in outbound fetch):** `getPublicIp({ family?, ipv4Url?, ipv6Url?, timeout? })`, `getPublicNetworkInfo({ ipv4Url?, ipv6Url?, geoUrl?, includeIpv6?, includeGeo?, timeout? })`
+- **Advanced network:** `getAdvancedNetworkInfo({ mode?: "basic" | "advanced", sections? })`, `getDefaultGateway()`, `getRoutingTable()`, `getDnsConfig()`, `getWifiInfo()`, `getLinkSpeeds()`, `getNetworkAdapters()`, `getActiveConnections()`, `getListeningPorts()`, `getFirewallRules()`
 
 ## dispose()
 
