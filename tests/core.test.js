@@ -39,7 +39,7 @@ vi.mock("../src/core/elevated.js", async (importOriginal) => {
   };
 });
 
-import { createGoSeek, GoSeek, GoSeekError, createGoSeekError, isGoSeekError } from "../src/index.js";
+import { createGoSeek, GoSeek, GoSeekError } from "../src/index.js";
 import { asErrorInfo } from "../src/core/errors.js";
 import { detectRuntime } from "../src/core/runtime.js";
 import {
@@ -73,14 +73,8 @@ describe("Go-Seek public API", () => {
     nativeMock.getNetworkStats.mockResolvedValue([{ iface: "eth0", rx_bytes: 10 }]);
   });
 
-  it("creates a function-based GoSeek client via createGoSeek() and GoSeek()", () => {
-    const client = createGoSeek();
-    const aliasClient = GoSeek();
-    expect(typeof client.getSnapshot).toBe("function");
-    expect(typeof client.dispose).toBe("function");
-    expect(typeof aliasClient.getSnapshot).toBe("function");
-    client.dispose();
-    aliasClient.dispose();
+  it("creates a GoSeek instance", () => {
+    expect(createGoSeek()).toBeInstanceOf(GoSeek);
   });
 
   it("exposes capabilities with zero-dependency note", async () => {
@@ -239,24 +233,15 @@ describe("Go-Seek public API", () => {
 });
 
 describe("Errors & runtime helpers", () => {
-  it("constructs GoSeekError via factory and constructor with default and custom code/cause", () => {
-    const defaultErr = createGoSeekError("boom");
-    expect(defaultErr).toBeInstanceOf(Error);
-    expect(defaultErr).toBeInstanceOf(GoSeekError);
-    expect(isGoSeekError(defaultErr)).toBe(true);
+  it("constructs GoSeekError with default and custom code/cause", () => {
+    const defaultErr = new GoSeekError("boom");
     expect(defaultErr.name).toBe("GoSeekError");
     expect(defaultErr.code).toBe("GO_SEEK_ERROR");
 
     const cause = new Error("root");
-    const customErr = GoSeekError("denied", { code: "PERMISSION_DENIED", cause });
-    expect(customErr).toBeInstanceOf(GoSeekError);
+    const customErr = new GoSeekError("denied", { code: "PERMISSION_DENIED", cause });
     expect(customErr.code).toBe("PERMISSION_DENIED");
     expect(customErr.cause).toBe(cause);
-
-    const newErr = new GoSeekError("constructed", { code: "UNSUPPORTED_PLATFORM" });
-    expect(newErr).toBeInstanceOf(GoSeekError);
-    expect(newErr.code).toBe("UNSUPPORTED_PLATFORM");
-    expect(isGoSeekError(new Error("plain"))).toBe(false);
   });
 
   it("formats Error and non-Error values via asErrorInfo", () => {

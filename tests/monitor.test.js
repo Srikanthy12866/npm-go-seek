@@ -12,7 +12,7 @@ vi.mock("../src/core/collector.js", async (importOriginal) => {
   };
 });
 
-import { createGoSeekMonitor, GoSeekMonitor, createGoSeek } from "../src/index.js";
+import { GoSeekMonitor, createGoSeek } from "../src/index.js";
 
 describe("GoSeekMonitor", () => {
   beforeEach(() => {
@@ -29,16 +29,15 @@ describe("GoSeekMonitor", () => {
   });
 
   it("validates minimum monitoring interval", () => {
-    expect(() => createGoSeekMonitor({ interval: 499 })).toThrow(RangeError);
-    expect(() => createGoSeekMonitor({ interval: NaN })).toThrow(RangeError);
-    expect(() => createGoSeekMonitor({ interval: Infinity })).toThrow(RangeError);
-    expect(() => createGoSeekMonitor({ interval: "1000" })).toThrow(RangeError);
-    expect(() => createGoSeekMonitor({ interval: 500 })).not.toThrow();
-    expect(() => GoSeekMonitor({ interval: 500 })).not.toThrow();
+    expect(() => new GoSeekMonitor({ interval: 499 })).toThrow(RangeError);
+    expect(() => new GoSeekMonitor({ interval: NaN })).toThrow(RangeError);
+    expect(() => new GoSeekMonitor({ interval: Infinity })).toThrow(RangeError);
+    expect(() => new GoSeekMonitor({ interval: "1000" })).toThrow(RangeError);
+    expect(() => new GoSeekMonitor({ interval: 500 })).not.toThrow();
   });
 
   it("emits started, metrics, and stopped events and is idempotent", async () => {
-    const monitor = createGoSeekMonitor({ interval: 1000 });
+    const monitor = new GoSeekMonitor({ interval: 1000 });
     const started = vi.fn();
     const metrics = vi.fn();
     const stopped = vi.fn();
@@ -75,7 +74,7 @@ describe("GoSeekMonitor", () => {
       () => new Promise((resolve) => { resolveFirst = resolve; })
     );
 
-    const monitor = createGoSeekMonitor({ interval: 500 });
+    const monitor = new GoSeekMonitor({ interval: 500 });
     const metrics = vi.fn();
     monitor.on("metrics", metrics);
     monitor.start();
@@ -94,7 +93,7 @@ describe("GoSeekMonitor", () => {
   it("emits error when collectMetrics rejects", async () => {
     collectorMock.collectMetrics.mockRejectedValueOnce(new Error("boom"));
 
-    const monitor = createGoSeekMonitor({ interval: 500 });
+    const monitor = new GoSeekMonitor({ interval: 500 });
     const onError = vi.fn();
     monitor.on("error", onError);
     monitor.start();
@@ -107,7 +106,7 @@ describe("GoSeekMonitor", () => {
   });
 
   it("dispose stops the monitor and removes listeners", () => {
-    const monitor = createGoSeekMonitor({ interval: 500 });
+    const monitor = new GoSeekMonitor({ interval: 500 });
     monitor.on("metrics", () => {});
     monitor.start();
     monitor.dispose();

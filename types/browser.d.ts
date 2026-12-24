@@ -1,4 +1,4 @@
-export interface BrowserGoSeek {
+export class BrowserGoSeek {
   getCapabilities(): Promise<Record<string, unknown>>;
   getSnapshot(): Promise<Record<string, unknown>>;
   getSystemInfo(): Promise<unknown>;
@@ -7,11 +7,4 @@ export interface BrowserGoSeek {
   dispose(): void;
 }
 
-export interface BrowserGoSeekFactory {
-  (): BrowserGoSeek;
-  new (): BrowserGoSeek;
-}
-
-export declare const BrowserGoSeek: BrowserGoSeekFactory;
-export declare function createBrowserGoSeek(): BrowserGoSeek;
-export declare function createGoSeek(): BrowserGoSeek;
+export function createGoSeek(): BrowserGoSeek;

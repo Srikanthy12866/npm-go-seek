@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { createGoSeek, createBrowserGoSeek, BrowserGoSeek } from "../src/adapters/browser.js";
+import { createGoSeek } from "../src/adapters/browser.js";
 
 describe("Browser adapter", () => {
   afterEach(() => {
@@ -74,10 +74,5 @@ describe("Browser adapter", () => {
     expect(metrics.metadata.runtime).toBe("browser");
     expect(metrics.note).toMatch(/not available/i);
     expect(() => client.dispose()).not.toThrow();
-
-    const direct = createBrowserGoSeek();
-    const alias = BrowserGoSeek();
-    expect(typeof direct.getSnapshot).toBe("function");
-    expect(typeof alias.getSnapshot).toBe("function");
   });
 });

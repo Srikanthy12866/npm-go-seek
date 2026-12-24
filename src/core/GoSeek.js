@@ -5,112 +5,93 @@ import {
   getCapabilities
 } from "./collector.js";
 import { collectElevatedSnapshot, ELEVATED_SECTIONS } from "./elevated.js";
-import { createGoSeekMonitor } from "../monitoring/monitor.js";
+import { GoSeekMonitor } from "../monitoring/monitor.js";
 
-/**
- * Create a function-based Go-Seek host information client.
- */
-export function createGoSeek() {
-  /** @type {Set<ReturnType<typeof createGoSeekMonitor>>} */
-  const monitors = new Set();
-  /** @type {Map<string, Awaited<ReturnType<typeof collectElevatedSnapshot>>>} */
-  const elevatedCache = new Map();
-  let disposed = false;
+export class GoSeek {
+  #monitors = new Set();
+  #elevatedCache = new Map();
+  #disposed = false;
 
-  function assertActive() {
-    if (disposed) throw new Error("This GoSeek instance has been disposed.");
+  #assertActive() {
+    if (this.#disposed) throw new Error("This GoSeek instance has been disposed.");
   }
 
-  function stopMonitoring() {
-    for (const monitor of monitors) monitor.stop();
-    monitors.clear();
+  async getSystemInfo() { this.#assertActive(); return collectSection("system"); }
+  async getCpuInfo() { this.#assertActive(); return collectSection("cpu"); }
+  async getMemoryInfo() { this.#assertActive(); return collectSection("memory"); }
+  async getMotherboardInfo() { this.#assertActive(); return collectSection("motherboard"); }
+  async getBiosInfo() { this.#assertActive(); return collectSection("bios"); }
+  async getGpuInfo() { this.#assertActive(); return collectSection("gpu"); }
+  async getDiskInfo() { this.#assertActive(); return collectSection("disks"); }
+  async getNetworkInfo() { this.#assertActive(); return collectSection("network"); }
+  async getUsbDevices() { this.#assertActive(); return collectSection("usb"); }
+  async getPciDevices() { this.#assertActive(); return collectSection("pci"); }
+  async getInstalledSoftware() { this.#assertActive(); return collectSection("software"); }
+
+  /** @param {{ sections?: readonly string[] }} [options] */
+  async getSnapshot(options) {
+    this.#assertActive();
+    return collectSnapshot(options);
   }
 
-  function dispose() {
-    if (disposed) return;
-    stopMonitoring();
-    elevatedCache.clear();
-    disposed = true;
+  /**
+   * Opt-in one-time elevated snapshot using the OS's native permission prompt.
+   * Caches results in memory by requested section set unless `cache: false`.
+   * @param {{
+   *   sections?: readonly string[],
+   *   confirm?: () => boolean | Promise<boolean>,
+   *   reason?: string,
+   *   timeout?: number,
+   *   cache?: boolean,
+   *   forceRefresh?: boolean
+   * }} [options]
+   */
+  async getElevatedSnapshot(options = {}) {
+    this.#assertActive();
+    const { cache = true, forceRefresh = false, sections = ELEVATED_SECTIONS } = options;
+    const cacheKey = [...new Set(sections)].sort().join(",");
+
+    if (cache && !forceRefresh && this.#elevatedCache.has(cacheKey)) {
+      return this.#elevatedCache.get(cacheKey);
+    }
+
+    const result = await collectElevatedSnapshot(options);
+    if (cache) this.#elevatedCache.set(cacheKey, result);
+    return result;
   }
 
-  return {
-    async getSystemInfo() { assertActive(); return collectSection("system"); },
-    async getCpuInfo() { assertActive(); return collectSection("cpu"); },
-    async getMemoryInfo() { assertActive(); return collectSection("memory"); },
-    async getMotherboardInfo() { assertActive(); return collectSection("motherboard"); },
-    async getBiosInfo() { assertActive(); return collectSection("bios"); },
-    async getGpuInfo() { assertActive(); return collectSection("gpu"); },
-    async getDiskInfo() { assertActive(); return collectSection("disks"); },
-    async getNetworkInfo() { assertActive(); return collectSection("network"); },
-    async getUsbDevices() { assertActive(); return collectSection("usb"); },
-    async getPciDevices() { assertActive(); return collectSection("pci"); },
-    async getInstalledSoftware() { assertActive(); return collectSection("software"); },
+  clearElevatedCache() {
+    this.#elevatedCache.clear();
+  }
 
-    /** @param {{ sections?: readonly string[] }} [options] */
-    async getSnapshot(options) {
-      assertActive();
-      return collectSnapshot(options);
-    },
+  async getMetrics() {
+    this.#assertActive();
+    return collectMetrics();
+  }
 
-    /**
-     * Opt-in one-time elevated snapshot using the OS's native permission prompt.
-     * Caches results in memory by requested section set unless `cache: false`.
-     * @param {{
-     *   sections?: readonly string[],
-     *   confirm?: () => boolean | Promise<boolean>,
-     *   reason?: string,
-     *   timeout?: number,
-     *   cache?: boolean,
-     *   forceRefresh?: boolean
-     * }} [options]
-     */
-    async getElevatedSnapshot(options = {}) {
-      assertActive();
-      const { cache = true, forceRefresh = false, sections = ELEVATED_SECTIONS } = options;
-      const cacheKey = [...new Set(sections)].sort().join(",");
+  async getCapabilities() {
+    this.#assertActive();
+    return getCapabilities();
+  }
 
-      if (cache && !forceRefresh && elevatedCache.has(cacheKey)) {
-        return elevatedCache.get(cacheKey);
-      }
+  startMonitoring(options = {}) {
+    this.#assertActive();
+    const monitor = new GoSeekMonitor(options);
+    this.#monitors.add(monitor);
+    monitor.once("stopped", () => this.#monitors.delete(monitor));
+    monitor.start();
+    return monitor;
+  }
 
-      const result = await collectElevatedSnapshot(options);
-      if (cache) elevatedCache.set(cacheKey, result);
-      return result;
-    },
+  stopMonitoring() {
+    for (const monitor of this.#monitors) monitor.stop();
+    this.#monitors.clear();
+  }
 
-    clearElevatedCache() {
-      elevatedCache.clear();
-    },
-
-    async getMetrics() {
-      assertActive();
-      return collectMetrics();
-    },
-
-    async getCapabilities() {
-      assertActive();
-      return getCapabilities();
-    },
-
-    /** @param {{ interval?: number }} [options] */
-    startMonitoring(options = {}) {
-      assertActive();
-      const monitor = createGoSeekMonitor(options);
-      monitors.add(monitor);
-      monitor.once("stopped", () => monitors.delete(monitor));
-      monitor.start();
-      return monitor;
-    },
-
-    stopMonitoring,
-    dispose
-  };
-}
-
-/**
- * Function-based factory alias for createGoSeek.
- * Works both with and without `new`.
- */
-export function GoSeek() {
-  return createGoSeek();
+  dispose() {
+    if (this.#disposed) return;
+    this.stopMonitoring();
+    this.#elevatedCache.clear();
+    this.#disposed = true;
+  }
 }

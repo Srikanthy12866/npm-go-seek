@@ -1,85 +1,58 @@
 import { EventEmitter } from "node:events";
 import { collectMetrics } from "../core/collector.js";
 
-/**
- * @typedef {EventEmitter & {
- *   readonly running: boolean,
- *   start: () => GoSeekMonitorInstance,
- *   stop: () => GoSeekMonitorInstance,
- *   dispose: () => void
- * }} GoSeekMonitorInstance
- */
+export class GoSeekMonitor extends EventEmitter {
+  #interval;
+  /** @type {ReturnType<typeof setInterval> | undefined} */
+  #timer;
+  #running = false;
+  #inFlight = false;
 
-/**
- * Create a function-based periodic metrics monitor backed by EventEmitter.
- * @param {{ interval?: number }} [options]
- * @returns {GoSeekMonitorInstance}
- */
-export function createGoSeekMonitor({ interval = 2000 } = {}) {
-  if (!Number.isFinite(interval) || interval < 500) {
-    throw new RangeError("Monitoring interval must be a number of at least 500ms.");
+  constructor({ interval = 2000 } = {}) {
+    super();
+    if (!Number.isFinite(interval) || interval < 500) {
+      throw new RangeError("Monitoring interval must be a number of at least 500ms.");
+    }
+    this.#interval = interval;
   }
 
-  const emitter = new EventEmitter();
-  /** @type {ReturnType<typeof setInterval> | undefined} */
-  let timer;
-  let running = false;
-  let inFlight = false;
+  get running() {
+    return this.#running;
+  }
 
-  async function tick() {
-    if (!running || inFlight) return;
-    inFlight = true;
+  start() {
+    if (this.#running) return this;
+    this.#running = true;
+    void this.#tick();
+    this.#timer = setInterval(() => void this.#tick(), this.#interval);
+    this.#timer.unref?.();
+    this.emit("started", { interval: this.#interval });
+    return this;
+  }
+
+  async #tick() {
+    if (!this.#running || this.#inFlight) return;
+    this.#inFlight = true;
     try {
       const metrics = await collectMetrics();
-      if (running) emitter.emit("metrics", metrics);
+      if (this.#running) this.emit("metrics", metrics);
     } catch (error) {
-      emitter.emit("error", error);
+      this.emit("error", error);
     } finally {
-      inFlight = false;
+      this.#inFlight = false;
     }
   }
 
-  function start() {
-    if (running) return monitor;
-    running = true;
-    void tick();
-    timer = setInterval(() => void tick(), interval);
-    timer.unref?.();
-    emitter.emit("started", { interval });
-    return monitor;
+  stop() {
+    if (this.#timer) clearInterval(this.#timer);
+    this.#timer = undefined;
+    if (this.#running) this.emit("stopped");
+    this.#running = false;
+    return this;
   }
 
-  function stop() {
-    if (timer) clearInterval(timer);
-    timer = undefined;
-    if (running) emitter.emit("stopped");
-    running = false;
-    return monitor;
+  dispose() {
+    this.stop();
+    this.removeAllListeners();
   }
-
-  function dispose() {
-    stop();
-    emitter.removeAllListeners();
-  }
-
-  const monitor = /** @type {GoSeekMonitorInstance} */ (
-    Object.defineProperties(emitter, {
-      running: { get: () => running, enumerable: true },
-      start: { value: start, enumerable: true },
-      stop: { value: stop, enumerable: true },
-      dispose: { value: dispose, enumerable: true }
-    })
-  );
-
-  return monitor;
-}
-
-/**
- * Function-based factory alias for createGoSeekMonitor.
- * Works both with and without `new`.
- * @param {{ interval?: number }} [options]
- * @returns {GoSeekMonitorInstance}
- */
-export function GoSeekMonitor(options) {
-  return createGoSeekMonitor(options);
 }
