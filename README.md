@@ -611,7 +611,9 @@ Uses the same availability envelope as `getSnapshot()`:
 +              macOS:   powermetrics --samplers thermal (best-effort)
 ```
 
-### Error codes (`GoSeekError`)
+### Error codes (`GoSeekError` / `createGoSeekError` / `isGoSeekError`)
+
+`GoSeekError` is a function-based error factory/constructor (also exported as `createGoSeekError`) with a type guard `isGoSeekError(error)` and full `instanceof GoSeekError` support.
 
 | `error.code` | Cause |
 |---|---|
@@ -674,7 +676,7 @@ Returns what the current Node/Electron adapter is configured to collect. It is n
 
 ## 5. Monitoring — `startMonitoring(options?)`
 
-Starts periodic calls to `getMetrics()` and returns a `GoSeekMonitor` event emitter.
+Starts periodic calls to `getMetrics()` and returns a function-based `GoSeekMonitor` event emitter (you can also construct one directly with `createGoSeekMonitor(options?)` or `GoSeekMonitor(options?)`).
 
 ### Options
 
@@ -732,7 +734,7 @@ A collection cycle is skipped if the previous cycle is still running; this preve
 
 # Browser adapter
 
-The browser entry point is intentionally limited. Standard web pages cannot read unrestricted host OS or hardware inventory.
+The browser entry point (`go-seek/browser`, exporting `createGoSeek`, `createBrowserGoSeek`, and `BrowserGoSeek`) is intentionally limited. Standard web pages cannot read unrestricted host OS or hardware inventory.
 
 ```js
 import { createGoSeek } from "go-seek/browser";

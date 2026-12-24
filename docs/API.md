@@ -1,8 +1,16 @@
 # API reference
 
-## createGoSeek()
+## createGoSeek() / GoSeek()
 
-Returns a new host collector client.
+Returns a new function-based host collector client.
+
+## createGoSeekMonitor({ interval = 2000 }) / GoSeekMonitor({ interval = 2000 })
+
+Creates a standalone function-based `EventEmitter` monitor for periodic metrics polling.
+
+## createGoSeekError(message, { code?, cause? }) / GoSeekError(...) / isGoSeekError(value)
+
+Creates and checks `GoSeekError` instances (`instanceof GoSeekError` and `instanceof Error` are both preserved).
 
 ## getSnapshot({ sections? })
 
