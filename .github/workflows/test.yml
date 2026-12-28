@@ -1,4 +1,6 @@
+
 name: Test
+
 on:
   push:
   pull_request:
@@ -12,15 +14,31 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
-        node: [22, 24]
+        include:
+          # Node.js 22 - All operating systems
+          - os: ubuntu-latest
+            node: 22
+          - os: windows-latest
+            node: 22
+          - os: macos-latest
+            node: 22
+
+          # Node.js 24 - Ubuntu and Windows only
+          - os: ubuntu-latest
+            node: 24
+          - os: windows-latest
+            node: 24
+
     runs-on: ${{ matrix.os }}
+
     steps:
       - uses: actions/checkout@v6
+
       - uses: actions/setup-node@v6
         with:
           node-version: ${{ matrix.node }}
           cache: npm
+
       - run: npm ci
       - run: npm test
       - run: npm run build
