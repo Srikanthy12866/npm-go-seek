@@ -47,6 +47,7 @@ import {
   parseMacOsRouteGet,
   parseResolvConf,
   parseNmcliWifi,
+  parseMacOsIfconfigLinkSpeeds,
   parseWindowsNetshWifi,
   parseEndpoint,
   parseSsConnections,
@@ -196,17 +197,19 @@ describe("Network Information — Section 4 (Connectivity)", () => {
     expect(["unreachable", "timeout"]).toContain(closed.status);
   });
 
-  it("checks HTTP and HTTPS connectivity and validates inputs", async () => {
+  it("checks HTTP and HTTPS connectivity, cancels response body, and validates inputs", async () => {
+    const cancel = vi.fn().mockResolvedValue(undefined);
     vi.stubGlobal(
       "fetch",
-      vi.fn().mockResolvedValue({ ok: true, status: 200, statusText: "OK" })
+      vi.fn().mockResolvedValue({ ok: true, status: 200, statusText: "OK", body: { cancel } })
     );
 
-    const http = await checkHttpConnectivity({ url: "http://example.com", timeout: 2000 });
+    const http = await checkHttpConnectivity({ url: "http://example.com", method: "GET", timeout: 2000 });
     logResult("checkHttpConnectivity", http);
     expect(http.connected).toBe(true);
     expect(http.protocol).toBe("http");
     expect(http.statusCode).toBe(200);
+    expect(cancel).toHaveBeenCalledTimes(1);
 
     const https = await checkHttpsConnectivity({ url: "https://example.com", timeout: 2000 });
     logResult("checkHttpsConnectivity", https);
@@ -348,6 +351,27 @@ describe("Network Information — Sections 6, 7 & 8 (Advanced Parsers, Modes, Cl
       signalStrength: 82,
       linkSpeedMbps: 866
     });
+
+    expect(parseNmcliWifi("yes:My\\:Home\\:WiFi:75:130 Mbit/s:wlan0")).toEqual({
+      connected: true,
+      interface: "wlan0",
+      ssid: "My:Home:WiFi",
+      signalStrength: 75,
+      linkSpeedMbps: 130
+    });
+
+    const macIfconfig = [
+      "en0: flags=8863<UP,BROADCAST,SMART,RUNNING,SIMPLEX,MULTICAST> mtu 1500",
+      "\tmedia: autoselect (1000baseT <full-duplex>)",
+      "\tstatus: active",
+      "en1: flags=8863<UP,BROADCAST,SMART,RUNNING,SIMPLEX,MULTICAST> mtu 1500",
+      "\tmedia: autoselect (none)",
+      "\tstatus: inactive"
+    ].join("\n");
+    expect(parseMacOsIfconfigLinkSpeeds(macIfconfig)).toEqual([
+      { interface: "en0", type: "ethernet", status: "up", linkSpeedMbps: 1000 },
+      { interface: "en1", type: "ethernet", status: "down", linkSpeedMbps: null }
+    ]);
 
     expect(
       parseWindowsNetshWifi(

@@ -139,4 +139,22 @@ describe("GoSeekMonitor", () => {
     client.dispose();
     expect(m3.running).toBe(false);
   });
+
+  it("sets running=false before emitting stopped so listeners can safely inspect, stop, or restart", () => {
+    const monitor = createGoSeekMonitor({ interval: 500 });
+    let runningInsideStopped = null;
+
+    monitor.once("stopped", () => {
+      runningInsideStopped = monitor.running;
+      monitor.stop(); // Must not recurse
+      monitor.start(); // Must be able to restart
+    });
+
+    monitor.start();
+    monitor.stop();
+
+    expect(runningInsideStopped).toBe(false);
+    expect(monitor.running).toBe(true);
+    monitor.dispose();
+  });
 });

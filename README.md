@@ -1,6 +1,6 @@
 # go-seek
 
-> **v1.0.0 (`black-cat`) LTS** — Zero-dependency, cross-platform operating-system, hardware inventory, live metrics, and network diagnostics utilities for **Node.js**, **Electron**, and **browsers**.
+> **v1.0.1 (`black-cat`) LTS** — Zero-dependency, cross-platform operating-system, hardware inventory, live metrics, and network diagnostics utilities for **Node.js**, **Electron**, and **browsers**.
 
 - **Zero runtime dependencies** — powered purely by Node.js built-in modules (`node:os`, `node:fs`, `node:dns`, `node:net`, `node:child_process`) and native OS interfaces (`/proc`, `/sys`, PowerShell/WMI, `sysctl`/`system_profiler`).
 - **Dual-target package exports** — full native host diagnostics in Node.js / Electron (`go-seek`) and a privacy-safe Web API subset for frontend frameworks (`go-seek/browser`).
@@ -71,7 +71,7 @@ browserSeek.dispose();
 
 ---
 
-## Complete API Reference (v1.0.0)
+## Complete API Reference (v1.0.1)
 
 **Runtime Legend:**
 - **Browser (FE):** Whether the method can be called directly from frontend frameworks running in a browser via `go-seek/browser`.

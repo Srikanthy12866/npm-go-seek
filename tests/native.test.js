@@ -11,6 +11,7 @@ import {
   getSystemFromOs
 } from "../src/core/native/helpers.js";
 import { getNativeProvider } from "../src/core/native/index.js";
+import { parseMacOsNetstatStats } from "../src/core/native/macos.js";
 import { logResult } from "./logHelper.js";
 
 describe("Native Node.js helpers", () => {
@@ -88,5 +89,19 @@ describe("Native Node.js helpers", () => {
     expect(typeof provider.getCpuTemperature).toBe("function");
     expect(typeof provider.getDiskIO).toBe("function");
     expect(typeof provider.getNetworkStats).toBe("function");
+  });
+
+  it("parses both 10-column and 11-column macOS netstat -ibn rows accurately", () => {
+    const sample = [
+      "Name  Mtu   Network       Address            Ipkts Ierrs     Ibytes    Opkts Oerrs     Obytes  Coll",
+      "lo0   16384 <Link#1>                         12345     0    6789012    12345     0    9876543     0",
+      "en0   1500  <Link#4>      a4:83:e7:11:22:33  50000     0   40000000    30000     0   20000000     0",
+      "en0   1500  192.168.1     192.168.1.10       50000     0   40000000    30000     0   20000000     0"
+    ].join("\n");
+
+    expect(parseMacOsNetstatStats(sample)).toEqual([
+      { iface: "lo0", rx_bytes: 6789012, tx_bytes: 9876543 },
+      { iface: "en0", rx_bytes: 40000000, tx_bytes: 20000000 }
+    ]);
   });
 });

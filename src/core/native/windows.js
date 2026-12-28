@@ -221,7 +221,7 @@ export async function getInstalledSoftware() {
     "  'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*',",
     "  'HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*',",
     "  'HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*'",
-    ")",
+    ");",
     "Get-ItemProperty -Path $paths -ErrorAction SilentlyContinue |",
     "  Where-Object { $_.DisplayName } |",
     "  Select-Object DisplayName, DisplayVersion, Publisher, InstallDate"

@@ -52,8 +52,9 @@ export function createGoSeekMonitor({ interval = 2000 } = {}) {
   function stop() {
     if (timer) clearInterval(timer);
     timer = undefined;
-    if (running) emitter.emit("stopped");
+    const wasRunning = running;
     running = false;
+    if (wasRunning) emitter.emit("stopped");
     return monitor;
   }
 

@@ -129,24 +129,80 @@ export function parseResolvConf(text) {
 
 /**
  * Parse `nmcli -t -f ACTIVE,SSID,SIGNAL,RATE,DEVICE dev wifi` output on Linux.
+ * Handles nmcli terse-mode escaped colons (`\:`) inside field values such as SSIDs.
  * @param {string} text
  */
 export function parseNmcliWifi(text) {
+  const unescapeNmcli = (/** @type {string | undefined} */ value) =>
+    value ? value.replace(/\\:/g, ":").replace(/\\\\/g, "\\") : "";
+
   for (const line of text.split(/\r?\n/)) {
     if (!line.trim()) continue;
-    const [active, ssid, signal, rate, device] = line.split(":");
+    const [active, rawSsid, signal, rate, rawDevice] = line.split(/(?<!\\):/);
     if (active === "yes") {
+      const ssid = unescapeNmcli(rawSsid);
+      const device = unescapeNmcli(rawDevice);
+      const parsedSignal = signal !== undefined && signal !== "" ? Number(signal) : NaN;
       const rateMatch = String(rate ?? "").match(/([\d.]+)/);
       return {
         connected: true,
         interface: device || null,
         ssid: ssid || null,
-        signalStrength: signal !== undefined && signal !== "" ? Number(signal) : null,
+        signalStrength: Number.isFinite(parsedSignal) ? parsedSignal : null,
         linkSpeedMbps: rateMatch ? Number(rateMatch[1]) : null
       };
     }
   }
   return { connected: false, interface: null, ssid: null, signalStrength: null, linkSpeedMbps: null };
+}
+
+/**
+ * Parse macOS `ifconfig` output into per-interface link speed and link status entries.
+ * Reads the `status:` line (`active`/`inactive`) instead of assuming `"up"`.
+ * @param {string} text
+ */
+export function parseMacOsIfconfigLinkSpeeds(text) {
+  /** @type {Array<{ interface: string, type: string, status: string, linkSpeedMbps: number | null }>} */
+  const results = [];
+  /** @type {{ interface: string, type: string, status: string, linkSpeedMbps: number | null } | null} */
+  let current = null;
+
+  const flush = () => {
+    if (current) {
+      results.push(current);
+      current = null;
+    }
+  };
+
+  for (const line of text.split(/\r?\n/)) {
+    const ifaceMatch = line.match(/^([a-zA-Z0-9._-]+):\s+/);
+    if (ifaceMatch) {
+      flush();
+      current = {
+        interface: ifaceMatch[1],
+        type: ifaceMatch[1] === "lo0" ? "loopback" : "unknown",
+        status: "unknown",
+        linkSpeedMbps: null
+      };
+      continue;
+    }
+    if (!current) continue;
+    if (line.includes("media:")) {
+      const gbps = line.match(/(\d+)Gbase/i);
+      const mbps = line.match(/(\d+)base/i);
+      current.linkSpeedMbps = gbps ? Number(gbps[1]) * 1000 : (mbps ? Number(mbps[1]) : null);
+      if (current.type !== "loopback") {
+        current.type = /autoselect/i.test(line) ? "ethernet" : "unknown";
+      }
+    } else if (line.includes("status:")) {
+      const statusMatch = line.match(/status:\s*(\S+)/i);
+      const rawStatus = statusMatch ? statusMatch[1].toLowerCase() : "";
+      current.status = rawStatus === "active" ? "up" : (rawStatus === "inactive" ? "down" : rawStatus || "unknown");
+    }
+  }
+  flush();
+
+  return results.filter((entry) => entry.linkSpeedMbps !== null || entry.status !== "unknown");
 }
 
 /**
@@ -535,27 +591,7 @@ export async function getLinkSpeeds() {
 
   if (platform === "darwin") {
     const out = await runCommand("ifconfig", []);
-    const results = [];
-    let current = "";
-    for (const line of out.split(/\r?\n/)) {
-      const ifaceMatch = line.match(/^([a-zA-Z0-9._-]+):\s+/);
-      if (ifaceMatch) {
-        current = ifaceMatch[1];
-        continue;
-      }
-      if (current && line.includes("media:")) {
-        const gbps = line.match(/(\d+)Gbase/i);
-        const mbps = line.match(/(\d+)base/i);
-        const linkSpeedMbps = gbps ? Number(gbps[1]) * 1000 : (mbps ? Number(mbps[1]) : null);
-        results.push({
-          interface: current,
-          type: current === "lo0" ? "loopback" : (/autoselect/i.test(line) ? "ethernet" : "unknown"),
-          status: "up",
-          linkSpeedMbps
-        });
-      }
-    }
-    return results;
+    return parseMacOsIfconfigLinkSpeeds(out);
   }
 
   return [];
@@ -646,7 +682,7 @@ export async function getActiveConnections() {
     const raw = toArray(
       /** @type {Record<string, unknown> | Record<string, unknown>[] | null} */ (
         await runPowerShellJson(
-          "Get-NetTCPConnection -ErrorAction SilentlyContinue | Select-Object State, LocalAddress, LocalPort, RemoteAddress, RemotePort"
+          "Get-NetTCPConnection -ErrorAction SilentlyContinue | Select-Object @{N='State';E={$_.State.ToString()}}, LocalAddress, LocalPort, RemoteAddress, RemotePort"
         )
       )
     );
@@ -710,7 +746,7 @@ export async function getFirewallRules() {
     const raw = toArray(
       /** @type {Record<string, unknown> | Record<string, unknown>[] | null} */ (
         await runPowerShellJson(
-          "Get-NetFirewallRule -Enabled True -ErrorAction Stop | Select-Object -First 100 DisplayName, Direction, Action, Profile"
+          "Get-NetFirewallRule -Enabled True -ErrorAction Stop | Select-Object -First 100 DisplayName, @{N='Direction';E={$_.Direction.ToString()}}, @{N='Action';E={$_.Action.ToString()}}, @{N='Profile';E={$_.Profile.ToString()}}"
         )
       )
     );

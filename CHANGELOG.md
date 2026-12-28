@@ -1,5 +1,34 @@
 # Changelog
 
+## 1.0.1
+
+> **Patch Release (`black-cat`):** Cross-platform bug fixes for Windows PowerShell collectors, macOS network parsers, Linux/POSIX elevated snapshots, monitor lifecycle events, connectivity resource handling, and browser TypeScript exports.
+
+### Bug Fixes
+
+#### Windows
+- Fixed a PowerShell syntax error in `getInstalledSoftware()` caused by a missing statement separator (`;`) between `$paths = @(...)` and `Get-ItemProperty`.
+- Fixed `getActiveConnections()`, `getListeningPorts()`, and `getFirewallRules()` returning numeric PowerShell enum values instead of string names (`State`, `Direction`, `Action`, `Profile`), which previously caused `getListeningPorts()` to always return `[]`.
+- Fixed `getElevatedSnapshot()` UAC elevation failing when `%TEMP%` contains spaces by wrapping the script path in embedded double quotes for `Start-Process -ArgumentList`.
+
+#### Linux & POSIX
+- Fixed `getElevatedSnapshot()` on Linux marking valid `bios`, `motherboard`, `disks`, `usb`, `pci`, and `thermal` sections as unavailable whenever the last `for`-loop sysfs/DMI entry was missing or unreadable.
+- Fixed `collectElevatedSnapshot()` on Linux/macOS failing with `EACCES` under a `0077` root umask by pre-creating the output file with the calling user's ownership (`0o600`) before invoking elevation.
+- Fixed `parseNmcliWifi()` corrupting SSID, signal strength (`NaN`), and interface name when a Wi-Fi SSID contains escaped colons (`\:`).
+
+#### macOS
+- Fixed `getNetworkStats()` reading `Opkts` and `Coll` instead of `Ibytes` and `Obytes` on 10-column `netstat -ibn` rows (interfaces without a link-layer address such as `lo0` or `utun0`).
+- Fixed `getLinkSpeeds()` hardcoding `status: "up"` for all interfaces with a `media:` line; it now parses `status: active` / `inactive` from `ifconfig` output.
+
+#### Monitoring, Connectivity & Packaging
+- Fixed `GoSeekMonitor.stop()` emitting `"stopped"` while `monitor.running` was still `true`.
+- Fixed `checkTcpConnectivity()` potentially crashing Node.js with an unhandled `"error"` event during socket teardown by attaching a no-op error handler before `socket.destroy()`.
+- Fixed `checkHttpConnectivity()` leaving `response.body` unconsumed on non-`HEAD` requests by cancelling the response stream before returning.
+- Fixed `package.json` `exports["."]` so browser bundlers resolve `types` to `./types/browser.d.ts` while Node.js resolves to `./types/index.d.ts`.
+
+### Tests
+- Added regression tests covering Windows UAC path quoting, Linux elevated script conditionals, `GoSeekMonitor.stop()` event state, `parseNmcliWifi()` escaped colons, `parseMacOsIfconfigLinkSpeeds()`, `parseMacOsNetstatStats()`, and `checkHttpConnectivity()` body cancellation.
+
 ## 1.0.0 LTS (30 months)
 
 > **Major Release (`black-cat`):** Zero-dependency native OS collectors, function-based factory architecture, and a complete Network, DNS, Connectivity, and Advanced Network diagnostics suite.

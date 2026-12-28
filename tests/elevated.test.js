@@ -3,6 +3,7 @@ import { createGoSeek, GoSeekError, ELEVATED_SECTIONS } from "../src/index.js";
 import { logResult } from "./logHelper.js";
 import {
   buildWindowsScript,
+  buildWindowsElevationCommand,
   buildPosixScript,
   parsePosixOutput,
   isPermissionDeniedError,
@@ -170,5 +171,16 @@ describe("Elevated snapshot", () => {
     expect(isPermissionDeniedError({ stderr: "user is not in the sudoers file" })).toBe(true);
     expect(isPermissionDeniedError({ message: "authentication failed" })).toBe(true);
     expect(isPermissionDeniedError({ message: "error 1223" })).toBe(true);
+  });
+
+  it("quotes script paths with spaces in Windows UAC elevation command", () => {
+    const cmd = buildWindowsElevationCommand("C:\\Users\\John Doe\\AppData\\Local\\Temp\\collect.ps1");
+    expect(cmd).toContain("'\"C:\\Users\\John Doe\\AppData\\Local\\Temp\\collect.ps1\"'");
+  });
+
+  it("uses exit-0 conditionals in Linux POSIX script so missing trailing DMI files do not fail the section", () => {
+    const script = buildPosixScript("linux", ["bios", "motherboard", "usb", "pci", "thermal"], "/tmp/out.txt", "B");
+    expect(script).toContain("if [ -r /sys/class/dmi/id/$f ]; then");
+    expect(script).not.toContain("[ -r /sys/class/dmi/id/$f ] &&");
   });
 });

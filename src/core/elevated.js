@@ -126,6 +126,21 @@ export function isPermissionDeniedError(error) {
 }
 
 /**
+ * Build the PowerShell command that launches the elevated collection script via UAC.
+ * Wraps scriptPath in embedded double quotes so Windows PowerShell 5.1's
+ * `Start-Process -ArgumentList` preserves paths containing spaces.
+ * @param {string} scriptPath
+ * @returns {string}
+ */
+export function buildWindowsElevationCommand(scriptPath) {
+  return [
+    "$ErrorActionPreference = 'Stop'",
+    `$p = Start-Process -FilePath 'powershell.exe' -Verb RunAs -Wait -PassThru -WindowStyle Hidden -ArgumentList @('-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File', ${psQuote(`"${scriptPath}"`)})`,
+    "if ($p.ExitCode -ne 0) { exit $p.ExitCode }"
+  ].join("; ");
+}
+
+/**
  * Build a read-only PowerShell collection script that writes JSON to outPath.
  * @param {string[]} sections
  * @param {string} outPath
@@ -258,12 +273,12 @@ export function buildPosixScript(platform, sections, outPath, boundary) {
     }
     if (has("bios")) {
       lines.push(
-        "emit bios sh -c 'for f in bios_vendor bios_version bios_date bios_release; do [ -r /sys/class/dmi/id/$f ] && printf \"%s=%s\\n\" \"$f\" \"$(cat /sys/class/dmi/id/$f)\"; done'"
+        "emit bios sh -c 'for f in bios_vendor bios_version bios_date bios_release; do if [ -r /sys/class/dmi/id/$f ]; then printf \"%s=%s\\n\" \"$f\" \"$(cat /sys/class/dmi/id/$f)\"; fi; done'"
       );
     }
     if (has("motherboard")) {
       lines.push(
-        "emit motherboard sh -c 'for f in board_vendor board_name board_version board_serial board_asset_tag product_name product_serial product_uuid; do [ -r /sys/class/dmi/id/$f ] && printf \"%s=%s\\n\" \"$f\" \"$(cat /sys/class/dmi/id/$f)\"; done'"
+        "emit motherboard sh -c 'for f in board_vendor board_name board_version board_serial board_asset_tag product_name product_serial product_uuid; do if [ -r /sys/class/dmi/id/$f ]; then printf \"%s=%s\\n\" \"$f\" \"$(cat /sys/class/dmi/id/$f)\"; fi; done'"
       );
     }
     if (has("cpu")) {
@@ -279,22 +294,22 @@ export function buildPosixScript(platform, sections, outPath, boundary) {
     }
     if (has("disks")) {
       lines.push(
-        "emit disks sh -c 'if command -v lsblk >/dev/null 2>&1; then lsblk -J -o NAME,SIZE,MODEL,SERIAL,TYPE,MOUNTPOINT,TRAN; else for b in /sys/block/*; do [ -e \"$b\" ] && printf \"%s size_sectors=%s rotational=%s model=%s\\n\" \"$(basename \"$b\")\" \"$(cat \"$b/size\" 2>/dev/null)\" \"$(cat \"$b/queue/rotational\" 2>/dev/null)\" \"$(tr -d \"\\n\" < \"$b/device/model\" 2>/dev/null)\"; done; cat /proc/partitions 2>/dev/null; fi'"
+        "emit disks sh -c 'if command -v lsblk >/dev/null 2>&1; then lsblk -J -o NAME,SIZE,MODEL,SERIAL,TYPE,MOUNTPOINT,TRAN; else for b in /sys/block/*; do if [ -e \"$b\" ]; then printf \"%s size_sectors=%s rotational=%s model=%s\\n\" \"$(basename \"$b\")\" \"$(cat \"$b/size\" 2>/dev/null)\" \"$(cat \"$b/queue/rotational\" 2>/dev/null)\" \"$(tr -d \"\\n\" < \"$b/device/model\" 2>/dev/null)\"; fi; done; cat /proc/partitions 2>/dev/null || true; fi'"
       );
     }
     if (has("usb")) {
       lines.push(
-        "emit usb sh -c 'if command -v lsusb >/dev/null 2>&1; then lsusb; else for d in /sys/bus/usb/devices/*; do [ -r \"$d/idVendor\" ] && printf \"%s id=%s:%s manufacturer=%s product=%s\\n\" \"$(basename \"$d\")\" \"$(cat \"$d/idVendor\" 2>/dev/null)\" \"$(cat \"$d/idProduct\" 2>/dev/null)\" \"$(cat \"$d/manufacturer\" 2>/dev/null)\" \"$(cat \"$d/product\" 2>/dev/null)\"; done; fi'"
+        "emit usb sh -c 'if command -v lsusb >/dev/null 2>&1; then lsusb; else for d in /sys/bus/usb/devices/*; do if [ -r \"$d/idVendor\" ]; then printf \"%s id=%s:%s manufacturer=%s product=%s\\n\" \"$(basename \"$d\")\" \"$(cat \"$d/idVendor\" 2>/dev/null)\" \"$(cat \"$d/idProduct\" 2>/dev/null)\" \"$(cat \"$d/manufacturer\" 2>/dev/null)\" \"$(cat \"$d/product\" 2>/dev/null)\"; fi; done; fi'"
       );
     }
     if (has("pci")) {
       lines.push(
-        "emit pci sh -c 'if command -v lspci >/dev/null 2>&1; then lspci -mm; else for d in /sys/bus/pci/devices/*; do [ -r \"$d/vendor\" ] && printf \"%s vendor=%s device=%s class=%s\\n\" \"$(basename \"$d\")\" \"$(cat \"$d/vendor\" 2>/dev/null)\" \"$(cat \"$d/device\" 2>/dev/null)\" \"$(cat \"$d/class\" 2>/dev/null)\"; done; fi'"
+        "emit pci sh -c 'if command -v lspci >/dev/null 2>&1; then lspci -mm; else for d in /sys/bus/pci/devices/*; do if [ -r \"$d/vendor\" ]; then printf \"%s vendor=%s device=%s class=%s\\n\" \"$(basename \"$d\")\" \"$(cat \"$d/vendor\" 2>/dev/null)\" \"$(cat \"$d/device\" 2>/dev/null)\" \"$(cat \"$d/class\" 2>/dev/null)\"; fi; done; fi'"
       );
     }
     if (has("thermal")) {
       lines.push(
-        "emit thermal sh -c 'for z in /sys/class/thermal/thermal_zone*; do [ -r \"$z/temp\" ] && printf \"%s=%s\\n\" \"$(cat \"$z/type\" 2>/dev/null || basename \"$z\")\" \"$(cat \"$z/temp\")\"; done; for h in /sys/class/hwmon/hwmon*/temp*_input; do [ -r \"$h\" ] || continue; lbl=\"${h%_input}_label\"; name=\"$(cat \"$lbl\" 2>/dev/null || basename \"${h%_input}\")\"; printf \"%s/%s=%s\\n\" \"$(cat \"$(dirname \"$h\")/name\" 2>/dev/null || basename \"$(dirname \"$h\")\")\" \"$name\" \"$(cat \"$h\")\"; done'"
+        "emit thermal sh -c 'for z in /sys/class/thermal/thermal_zone*; do if [ -r \"$z/temp\" ]; then printf \"%s=%s\\n\" \"$(cat \"$z/type\" 2>/dev/null || basename \"$z\")\" \"$(cat \"$z/temp\")\"; fi; done; for h in /sys/class/hwmon/hwmon*/temp*_input; do [ -r \"$h\" ] || continue; lbl=\"${h%_input}_label\"; name=\"$(cat \"$lbl\" 2>/dev/null || basename \"${h%_input}\")\"; printf \"%s/%s=%s\\n\" \"$(cat \"$(dirname \"$h\")/name\" 2>/dev/null || basename \"$(dirname \"$h\")\")\" \"$name\" \"$(cat \"$h\")\"; done'"
       );
     }
   } else {
@@ -482,11 +497,7 @@ export async function collectElevatedSnapshot({
           { timeout, windowsHide: true }
         );
       } else {
-        const launch = [
-          "$ErrorActionPreference = 'Stop'",
-          `$p = Start-Process -FilePath 'powershell.exe' -Verb RunAs -Wait -PassThru -WindowStyle Hidden -ArgumentList @('-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File', ${psQuote(scriptPath)})`,
-          "if ($p.ExitCode -ne 0) { exit $p.ExitCode }"
-        ].join("; ");
+        const launch = buildWindowsElevationCommand(scriptPath);
 
         await execFileAsync(
           "powershell.exe",
@@ -509,6 +520,7 @@ export async function collectElevatedSnapshot({
     } else {
       const boundary = `GOSEEK_${randomUUID().replaceAll("-", "")}`;
       const scriptPath = join(workDir, "collect.sh");
+      await writeFile(outPath, "", { encoding: "utf8", mode: 0o600 });
       await writeFile(scriptPath, buildPosixScript(platform, selected, outPath, boundary), {
         encoding: "utf8",
         mode: 0o700

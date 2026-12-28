@@ -31,6 +31,7 @@ export async function checkTcpConnectivity(options) {
       if (settled) return;
       settled = true;
       socket.removeAllListeners();
+      socket.on("error", () => {});
       socket.destroy();
       const latencyMs = Number((performance.now() - startedAt).toFixed(2));
       resolve({
@@ -113,6 +114,7 @@ export async function checkHttpConnectivity(options) {
       signal: AbortSignal.timeout(timeoutMs)
     });
     const latencyMs = Number((performance.now() - startedAt).toFixed(2));
+    await response.body?.cancel().catch(() => {});
     return {
       url: parsed.toString(),
       protocol,

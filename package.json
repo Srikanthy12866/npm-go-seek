@@ -1,6 +1,6 @@
 {
   "name": "go-seek",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Cross-platform operating-system and hardware information utilities for Node.js, Electron, and browsers.",
   "license": "MIT",
   "type": "module",
@@ -13,9 +13,15 @@
   "types": "./types/index.d.ts",
   "exports": {
     ".": {
+      "browser": {
+        "types": "./types/browser.d.ts",
+        "default": "./dist/browser.js"
+      },
+      "node": {
+        "types": "./types/index.d.ts",
+        "default": "./dist/index.js"
+      },
       "types": "./types/index.d.ts",
-      "browser": "./dist/browser.js",
-      "node": "./dist/index.js",
       "default": "./dist/index.js"
     },
     "./browser": {

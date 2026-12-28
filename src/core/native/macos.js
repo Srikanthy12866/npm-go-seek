@@ -177,8 +177,14 @@ export async function getDiskIO() {
   throw new Error("Disk I/O counters are not exposed directly without extra macOS tooling.");
 }
 
-export async function getNetworkStats() {
-  const out = await runCommand("netstat", ["-ibn"]);
+/**
+ * Parse macOS `netstat -ibn` output into per-interface byte counters.
+ * Indexes from the end of each row so both 10-column (blank Address) and
+ * 11-column rows map Ibytes and Obytes accurately.
+ * @param {string} out
+ * @returns {Array<{ iface: string, rx_bytes: number, tx_bytes: number }>}
+ */
+export function parseMacOsNetstatStats(out) {
   /** @type {Array<{ iface: string, rx_bytes: number, tx_bytes: number }>} */
   const stats = [];
   const seen = new Set();
@@ -187,12 +193,20 @@ export async function getNetworkStats() {
     if (cols.length < 10) continue;
     const iface = cols[0];
     if (seen.has(iface)) continue;
+    const rx = Number(cols[cols.length - 5]);
+    const tx = Number(cols[cols.length - 2]);
+    if (!Number.isFinite(rx) || !Number.isFinite(tx)) continue;
     seen.add(iface);
     stats.push({
       iface,
-      rx_bytes: Number(cols[6] ?? 0),
-      tx_bytes: Number(cols[9] ?? 0)
+      rx_bytes: rx,
+      tx_bytes: tx
     });
   }
   return stats;
+}
+
+export async function getNetworkStats() {
+  const out = await runCommand("netstat", ["-ibn"]);
+  return parseMacOsNetstatStats(out);
 }
