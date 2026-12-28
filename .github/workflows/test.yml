@@ -20,8 +20,6 @@ jobs:
             node: 22
           - os: windows-latest
             node: 22
-          - os: macos-latest
-            node: 22
 
           # Node.js 24 - Ubuntu and Windows only
           - os: ubuntu-latest
