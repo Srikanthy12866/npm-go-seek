@@ -1,6 +1,6 @@
 # Go-Seek User Manual
 
-**Package:** `go-seek` (`v1.0.3` · codename `black-cat`)  
+**Package:** `go-seek` (`v1.1.0` · codename `black-cat`)  
 **Works on:** Node.js ≥ 20, Electron, and Web Browsers (`go-seek/browser`)  
 **Extra packages needed:** **0** (zero runtime dependencies — everything uses built-in tools!)
 

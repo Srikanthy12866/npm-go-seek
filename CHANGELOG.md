@@ -1,8 +1,8 @@
 # Changelog
 
-## 1.0.3
+## 1.1.0
 
-> **Patch Release (`black-cat`):** Minimal devDependencies (`tsup` and `vitest` removed; 135 → 3 lockfile packages), direct pure-ESM `src/` exports, and full migration to Node.js built-in `node --test`.
+> **Minor Release (`black-cat`):** Minimal devDependencies (`tsup` and `vitest` removed; 135 → 3 lockfile packages), direct pure-ESM `src/` exports, and full migration to Node.js built-in `node --test`.
 
 ### Tooling & Packaging
 - Removed `tsup` and `vitest` from `devDependencies` (retaining only `typescript` and `@types/node` for strict JSDoc type-checking), shrinking `package-lock.json` from 135 transitive packages to 3.
@@ -15,7 +15,7 @@
 - Migrated all 6 test files (68 tests) from `vitest` to Node.js built-in `node:test` and `node:assert/strict`.
 
 ### Documentation
-- Updated `README.md`, `docs/USER_MANUAL.md`, and `AGENTS.md` for `v1.0.3`, `src/` exports, and the Node.js built-in test runner.
+- Updated `README.md`, `docs/USER_MANUAL.md`, and `AGENTS.md` for `v1.1.0`, `src/` exports, and the Node.js built-in test runner.
 
 ## 1.0.2
 
