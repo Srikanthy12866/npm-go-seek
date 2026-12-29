@@ -1,15 +1,47 @@
 {
   "name": "go-seek",
   "version": "1.1.0",
-  "description": "Cross-platform operating-system and hardware information utilities for Node.js, Electron, and browsers.",
+  "versionName": "black-cat",
+  "description": "Zero-dependency, cross-platform system info, hardware inventory, live metrics, and network/DNS diagnostics for Node.js, Electron, and browsers.",
+  "keywords": [
+    "system-info",
+    "sysinfo",
+    "hardware",
+    "os",
+    "cpu",
+    "memory",
+    "disk",
+    "gpu",
+    "network",
+    "dns",
+    "public-ip",
+    "wifi",
+    "connectivity",
+    "monitoring",
+    "metrics",
+    "telemetry",
+    "diagnostics",
+    "electron",
+    "browser",
+    "nodejs",
+    "typescript",
+    "esm",
+    "zero-dependency",
+    "cross-platform"
+  ],
+  "author": {
+    "name": "Srikanth Yepalagunta",
+    "url": "https://github.com/Srikanthy12866"
+  },
   "license": "MIT",
   "type": "module",
-  "versionName": "black-cat",
+  "sideEffects": false,
   "engines": {
-    "node": ">=20"
+    "node": ">=20.0.0"
   },
   "main": "./src/index.js",
   "module": "./src/index.js",
+  "browser": "./src/adapters/browser.js",
   "types": "./types/index.d.ts",
   "exports": {
     ".": {
@@ -27,18 +59,20 @@
     "./browser": {
       "types": "./types/browser.d.ts",
       "default": "./src/adapters/browser.js"
-    }
+    },
+    "./package.json": "./package.json"
   },
   "files": [
     "src",
     "types",
-    "docs/USER_MANUAL.md",
+    "docs",
     "README.md",
     "LICENSE",
     "CHANGELOG.md"
   ],
   "scripts": {
     "build": "tsc -p jsconfig.json",
+    "typecheck": "tsc -p jsconfig.json",
     "test": "node --test tests",
     "test:watch": "node --test --watch tests",
     "prepublishOnly": "npm test && npm run build"
@@ -49,10 +83,14 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/Srikanthy12866/npm-go-seek.git"
+    "url": "git+https://github.com/Srikanthy12866/npm-go-seek.git"
   },
   "bugs": {
     "url": "https://github.com/Srikanthy12866/npm-go-seek/issues"
   },
-  "homepage": "https://github.com/Srikanthy12866/npm-go-seek#readme"
+  "homepage": "https://github.com/Srikanthy12866/npm-go-seek#readme",
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  }
 }
