@@ -1,6 +1,6 @@
 {
   "name": "go-seek",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "Cross-platform operating-system and hardware information utilities for Node.js, Electron, and browsers.",
   "license": "MIT",
   "type": "module",
@@ -8,29 +8,29 @@
   "engines": {
     "node": ">=20"
   },
-  "main": "./dist/index.js",
-  "module": "./dist/index.js",
+  "main": "./src/index.js",
+  "module": "./src/index.js",
   "types": "./types/index.d.ts",
   "exports": {
     ".": {
       "browser": {
         "types": "./types/browser.d.ts",
-        "default": "./dist/browser.js"
+        "default": "./src/adapters/browser.js"
       },
       "node": {
         "types": "./types/index.d.ts",
-        "default": "./dist/index.js"
+        "default": "./src/index.js"
       },
       "types": "./types/index.d.ts",
-      "default": "./dist/index.js"
+      "default": "./src/index.js"
     },
     "./browser": {
       "types": "./types/browser.d.ts",
-      "default": "./dist/browser.js"
+      "default": "./src/adapters/browser.js"
     }
   },
   "files": [
-    "dist",
+    "src",
     "types",
     "docs/USER_MANUAL.md",
     "README.md",
@@ -38,16 +38,14 @@
     "CHANGELOG.md"
   ],
   "scripts": {
-    "build": "tsup",
-    "test": "vitest run",
-    "test:watch": "vitest",
+    "build": "tsc -p jsconfig.json",
+    "test": "node --test tests",
+    "test:watch": "node --test --watch tests",
     "prepublishOnly": "npm test && npm run build"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
-    "tsup": "^8.5.0",
-    "typescript": "^5.7.0",
-    "vitest": "^3.0.0"
+    "typescript": "^5.7.0"
   },
   "repository": {
     "type": "git",

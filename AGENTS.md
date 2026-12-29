@@ -13,7 +13,7 @@
 ## Regression Testing (Required Before Every Release)
 - Add or update unit tests in `tests/` for every new or modified feature.
 - Before releasing or pushing a version bump, run and verify:
-  - `npm test` (full Vitest suite)
+  - `npm test` (full Node.js test suite)
   - `npm run build`
   - `npx tsc -p jsconfig.json` (type-check)
 - On Windows PowerShell 5.1, use `npm.cmd` / `npx.cmd` if script execution policy blocks `.ps1` shims.

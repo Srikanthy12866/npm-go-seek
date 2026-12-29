@@ -1,113 +1,135 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-
-const collectorMock = vi.hoisted(() => ({
-  collectMetrics: vi.fn()
-}));
-
-vi.mock("../src/core/collector.js", async (importOriginal) => {
-  const actual = await importOriginal();
-  return {
-    ...actual,
-    collectMetrics: collectorMock.collectMetrics
-  };
-});
+import { describe, it, beforeEach, afterEach, mock } from "node:test";
+import assert from "node:assert/strict";
 
 import { createGoSeekMonitor, GoSeekMonitor, createGoSeek } from "../src/index.js";
+import { setMonitorDepsForTesting } from "../src/monitoring/monitor.js";
 import { logResult } from "./logHelper.js";
 
+/**
+ * Flush queued promise microtasks after advancing fake timers.
+ * @param {number} [turns]
+ */
+async function flushMicrotasks(turns = 5) {
+  for (let i = 0; i < turns; i++) await Promise.resolve();
+}
+
 describe("GoSeekMonitor", () => {
+  /** @type {ReturnType<typeof mock.fn>} */
+  let collectMetricsMock;
+
   beforeEach(() => {
-    vi.useFakeTimers();
-    vi.clearAllMocks();
-    collectorMock.collectMetrics.mockResolvedValue({
+    mock.timers.enable({ apis: ["setInterval", "setTimeout"] });
+    collectMetricsMock = mock.fn(async () => ({
       cpu: { available: true, data: { currentLoad: 5 } },
       metadata: { collectedAt: "2026-01-01T00:00:00.000Z" }
+    }));
+    setMonitorDepsForTesting({
+      collectMetrics: /** @type {any} */ (collectMetricsMock)
     });
   });
 
   afterEach(() => {
-    vi.useRealTimers();
+    setMonitorDepsForTesting();
+    mock.timers.reset();
+    mock.restoreAll();
   });
 
   it("validates minimum monitoring interval", () => {
-    expect(() => createGoSeekMonitor({ interval: 499 })).toThrow(RangeError);
-    expect(() => createGoSeekMonitor({ interval: NaN })).toThrow(RangeError);
-    expect(() => createGoSeekMonitor({ interval: Infinity })).toThrow(RangeError);
-    expect(() => createGoSeekMonitor({ interval: "1000" })).toThrow(RangeError);
-    expect(() => createGoSeekMonitor({ interval: 500 })).not.toThrow();
-    expect(() => GoSeekMonitor({ interval: 500 })).not.toThrow();
+    assert.throws(() => createGoSeekMonitor({ interval: 499 }), RangeError);
+    assert.throws(() => createGoSeekMonitor({ interval: NaN }), RangeError);
+    assert.throws(() => createGoSeekMonitor({ interval: Infinity }), RangeError);
+    assert.throws(() => createGoSeekMonitor({ interval: /** @type {any} */ ("1000") }), RangeError);
+    assert.doesNotThrow(() => createGoSeekMonitor({ interval: 500 }));
+    assert.doesNotThrow(() => GoSeekMonitor({ interval: 500 }));
   });
 
   it("emits started, metrics, and stopped events and is idempotent", async () => {
     const monitor = createGoSeekMonitor({ interval: 1000 });
-    const started = vi.fn();
-    const metrics = vi.fn();
-    const stopped = vi.fn();
+    const started = mock.fn();
+    const metrics = mock.fn();
+    const stopped = mock.fn();
 
     monitor.on("started", started);
     monitor.on("metrics", metrics);
     monitor.on("stopped", stopped);
 
-    expect(monitor.running).toBe(false);
+    assert.equal(monitor.running, false);
     monitor.start();
     monitor.start();
-    expect(monitor.running).toBe(true);
-    expect(started).toHaveBeenCalledTimes(1);
-    expect(started).toHaveBeenCalledWith({ interval: 1000 });
+    assert.equal(monitor.running, true);
+    assert.equal(started.mock.callCount(), 1);
+    assert.deepEqual(started.mock.calls[0].arguments, [{ interval: 1000 }]);
 
-    await vi.advanceTimersByTimeAsync(0);
-    expect(metrics).toHaveBeenCalledTimes(1);
+    await flushMicrotasks();
+    assert.equal(metrics.mock.callCount(), 1);
 
-    await vi.advanceTimersByTimeAsync(1000);
-    expect(metrics).toHaveBeenCalledTimes(2);
+    mock.timers.tick(1000);
+    await flushMicrotasks();
+    assert.equal(metrics.mock.callCount(), 2);
     logResult("monitor.events", {
-      started: started.mock.calls.map((c) => c[0]),
-      metricsCount: metrics.mock.calls.length,
-      lastMetrics: metrics.mock.calls.at(-1)?.[0]
+      started: started.mock.calls.map((c) => c.arguments[0]),
+      metricsCount: metrics.mock.callCount(),
+      lastMetrics: metrics.mock.calls.at(-1)?.arguments[0]
     });
 
     monitor.stop();
     monitor.stop();
-    expect(monitor.running).toBe(false);
-    expect(stopped).toHaveBeenCalledTimes(1);
+    assert.equal(monitor.running, false);
+    assert.equal(stopped.mock.callCount(), 1);
 
-    await vi.advanceTimersByTimeAsync(3000);
-    expect(metrics).toHaveBeenCalledTimes(2);
+    mock.timers.tick(3000);
+    await flushMicrotasks();
+    assert.equal(metrics.mock.callCount(), 2);
   });
 
   it("skips overlapping ticks while a collection is still in flight", async () => {
-    let resolveFirst;
-    collectorMock.collectMetrics.mockImplementationOnce(
-      () => new Promise((resolve) => { resolveFirst = resolve; })
-    );
+    /** @type {(value: unknown) => void} */
+    let resolveFirst = () => {};
+    let first = true;
+    collectMetricsMock = mock.fn(() => {
+      if (first) {
+        first = false;
+        return new Promise((resolve) => { resolveFirst = resolve; });
+      }
+      return Promise.resolve({ ok: true });
+    });
+    setMonitorDepsForTesting({
+      collectMetrics: /** @type {any} */ (collectMetricsMock)
+    });
 
     const monitor = createGoSeekMonitor({ interval: 500 });
-    const metrics = vi.fn();
+    const metrics = mock.fn();
     monitor.on("metrics", metrics);
     monitor.start();
 
-    await vi.advanceTimersByTimeAsync(1500);
-    expect(collectorMock.collectMetrics).toHaveBeenCalledTimes(1);
-    expect(metrics).toHaveBeenCalledTimes(0);
+    mock.timers.tick(1500);
+    await flushMicrotasks();
+    assert.equal(collectMetricsMock.mock.callCount(), 1);
+    assert.equal(metrics.mock.callCount(), 0);
 
     resolveFirst({ ok: true });
-    await vi.advanceTimersByTimeAsync(0);
-    expect(metrics).toHaveBeenCalledTimes(1);
+    await flushMicrotasks();
+    assert.equal(metrics.mock.callCount(), 1);
 
     monitor.dispose();
   });
 
   it("emits error when collectMetrics rejects", async () => {
-    collectorMock.collectMetrics.mockRejectedValueOnce(new Error("boom"));
+    collectMetricsMock = mock.fn(async () => {
+      throw new Error("boom");
+    });
+    setMonitorDepsForTesting({
+      collectMetrics: /** @type {any} */ (collectMetricsMock)
+    });
 
     const monitor = createGoSeekMonitor({ interval: 500 });
-    const onError = vi.fn();
+    const onError = mock.fn();
     monitor.on("error", onError);
     monitor.start();
 
-    await vi.advanceTimersByTimeAsync(0);
-    expect(onError).toHaveBeenCalledTimes(1);
-    expect(onError.mock.calls[0][0].message).toBe("boom");
+    await flushMicrotasks();
+    assert.equal(onError.mock.callCount(), 1);
+    assert.equal(onError.mock.calls[0].arguments[0].message, "boom");
 
     monitor.dispose();
   });
@@ -118,8 +140,8 @@ describe("GoSeekMonitor", () => {
     monitor.start();
     monitor.dispose();
 
-    expect(monitor.running).toBe(false);
-    expect(monitor.listenerCount("metrics")).toBe(0);
+    assert.equal(monitor.running, false);
+    assert.equal(monitor.listenerCount("metrics"), 0);
   });
 
   it("GoSeek tracks and stops monitors via stopMonitoring and dispose", () => {
@@ -127,21 +149,22 @@ describe("GoSeekMonitor", () => {
     const m1 = client.startMonitoring({ interval: 500 });
     const m2 = client.startMonitoring({ interval: 1000 });
 
-    expect(m1.running).toBe(true);
-    expect(m2.running).toBe(true);
+    assert.equal(m1.running, true);
+    assert.equal(m2.running, true);
 
     client.stopMonitoring();
-    expect(m1.running).toBe(false);
-    expect(m2.running).toBe(false);
+    assert.equal(m1.running, false);
+    assert.equal(m2.running, false);
 
     const m3 = client.startMonitoring({ interval: 500 });
-    expect(m3.running).toBe(true);
+    assert.equal(m3.running, true);
     client.dispose();
-    expect(m3.running).toBe(false);
+    assert.equal(m3.running, false);
   });
 
   it("sets running=false before emitting stopped so listeners can safely inspect, stop, or restart", () => {
     const monitor = createGoSeekMonitor({ interval: 500 });
+    /** @type {boolean | null} */
     let runningInsideStopped = null;
 
     monitor.once("stopped", () => {
@@ -153,26 +176,30 @@ describe("GoSeekMonitor", () => {
     monitor.start();
     monitor.stop();
 
-    expect(runningInsideStopped).toBe(false);
-    expect(monitor.running).toBe(true);
+    assert.equal(runningInsideStopped, false);
+    assert.equal(monitor.running, true);
     monitor.dispose();
   });
 
   it("does not emit an error when an in-flight tick rejects after dispose()", async () => {
-    let rejectFirst;
-    collectorMock.collectMetrics.mockImplementationOnce(
+    /** @type {(reason?: unknown) => void} */
+    let rejectFirst = () => {};
+    collectMetricsMock = mock.fn(
       () => new Promise((_, reject) => { rejectFirst = reject; })
     );
+    setMonitorDepsForTesting({
+      collectMetrics: /** @type {any} */ (collectMetricsMock)
+    });
 
     const monitor = createGoSeekMonitor({ interval: 500 });
-    const onError = vi.fn();
+    const onError = mock.fn();
     monitor.on("error", onError);
     monitor.start();
     monitor.dispose();
 
     rejectFirst(new Error("late failure"));
-    await vi.advanceTimersByTimeAsync(0);
-    expect(onError).not.toHaveBeenCalled();
+    await flushMicrotasks();
+    assert.equal(onError.mock.callCount(), 0);
   });
 
   it("re-tracks a monitor restarted after stop() so client.stopMonitoring() and dispose() stop it", () => {
@@ -180,18 +207,18 @@ describe("GoSeekMonitor", () => {
     const monitor = client.startMonitoring({ interval: 500 });
 
     monitor.stop();
-    expect(monitor.running).toBe(false);
+    assert.equal(monitor.running, false);
 
     monitor.start();
-    expect(monitor.running).toBe(true);
+    assert.equal(monitor.running, true);
 
     client.stopMonitoring();
-    expect(monitor.running).toBe(false);
+    assert.equal(monitor.running, false);
 
     monitor.start();
-    expect(monitor.running).toBe(true);
+    assert.equal(monitor.running, true);
 
     client.dispose();
-    expect(monitor.running).toBe(false);
+    assert.equal(monitor.running, false);
   });
 });

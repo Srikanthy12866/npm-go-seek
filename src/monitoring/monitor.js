@@ -1,6 +1,18 @@
 import { EventEmitter } from "node:events";
 import { collectMetrics } from "../core/collector.js";
 
+const defaultDeps = { collectMetrics };
+let deps = { ...defaultDeps };
+
+/**
+ * Override internal monitor dependencies in unit tests.
+ * @internal
+ * @param {Partial<typeof defaultDeps>} [overrides]
+ */
+export function setMonitorDepsForTesting(overrides) {
+  deps = overrides ? { ...defaultDeps, ...overrides } : { ...defaultDeps };
+}
+
 /**
  * @typedef {EventEmitter & {
  *   readonly running: boolean,
@@ -30,7 +42,7 @@ export function createGoSeekMonitor({ interval = 2000 } = {}) {
     if (!running || inFlight) return;
     inFlight = true;
     try {
-      const metrics = await collectMetrics();
+      const metrics = await deps.collectMetrics();
       if (running) emitter.emit("metrics", metrics);
     } catch (error) {
       if (running) emitter.emit("error", error);

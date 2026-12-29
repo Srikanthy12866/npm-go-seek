@@ -1,33 +1,49 @@
-import { describe, it, expect, vi, afterEach } from "vitest";
+import { describe, it, afterEach } from "node:test";
+import assert from "node:assert/strict";
 import { createGoSeek, createBrowserGoSeek, BrowserGoSeek } from "../src/adapters/browser.js";
 import { logResult } from "./logHelper.js";
 
+const originalNavigatorDescriptor = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+
+/** @param {unknown} value */
+function setNavigator(value) {
+  Object.defineProperty(globalThis, "navigator", {
+    value,
+    configurable: true,
+    writable: true
+  });
+}
+
 describe("Browser adapter", () => {
   afterEach(() => {
-    vi.unstubAllGlobals();
+    if (originalNavigatorDescriptor) {
+      Object.defineProperty(globalThis, "navigator", originalNavigatorDescriptor);
+    } else {
+      delete /** @type {Record<string, unknown>} */ (globalThis).navigator;
+    }
   });
 
   it("returns limited browser capabilities", async () => {
     const client = createGoSeek();
     const capabilities = await client.getCapabilities();
     logResult("browser.getCapabilities", capabilities);
-    expect(capabilities.runtime).toBe("browser");
-    expect(capabilities.sections).toEqual(["system", "cpu"]);
-    expect(capabilities.unsupported).toContain("bios");
-    expect(capabilities.unsupported).toContain("usb");
+    assert.equal(capabilities.runtime, "browser");
+    assert.deepEqual(capabilities.sections, ["system", "cpu"]);
+    assert.ok(capabilities.unsupported.includes("bios"));
+    assert.ok(capabilities.unsupported.includes("usb"));
   });
 
   it("returns a snapshot without requiring privileged APIs", async () => {
     const client = createGoSeek();
     const snapshot = await client.getSnapshot();
     logResult("browser.getSnapshot", snapshot);
-    expect(snapshot.metadata.runtime).toBe("browser");
-    expect(snapshot.system.available).toBe(true);
-    expect(snapshot.cpu.available).toBe(true);
+    assert.equal(snapshot.metadata.runtime, "browser");
+    assert.equal(snapshot.system.available, true);
+    assert.equal(snapshot.cpu.available, true);
   });
 
   it("reads navigator hints when exposed", async () => {
-    vi.stubGlobal("navigator", {
+    setNavigator({
       userAgentData: { platform: "Windows" },
       platform: "Win32",
       userAgent: "TestBrowser/1.0",
@@ -37,28 +53,28 @@ describe("Browser adapter", () => {
 
     const client = createGoSeek();
     const caps = await client.getCapabilities();
-    expect(caps.hints).toEqual({
+    assert.deepEqual(caps.hints, {
       userAgentData: true,
       deviceMemory: true,
       hardwareConcurrency: true
     });
 
-    expect(await client.getSystemInfo()).toEqual({
+    assert.deepEqual(await client.getSystemInfo(), {
       platform: "Windows",
       userAgent: "TestBrowser/1.0"
     });
-    expect(await client.getCpuInfo()).toEqual({ logicalCores: 12 });
+    assert.deepEqual(await client.getCpuInfo(), { logicalCores: 12 });
 
     const snapshot = await client.getSnapshot();
     logResult("browser.getSnapshot", snapshot);
-    expect(snapshot.memory).toEqual({
+    assert.deepEqual(snapshot.memory, {
       available: true,
       data: { approximateDeviceMemoryGB: 8 }
     });
   });
 
   it("marks deviceMemory unavailable when missing", async () => {
-    vi.stubGlobal("navigator", {
+    setNavigator({
       platform: "Linux",
       userAgent: "Minimal/1.0"
     });
@@ -66,48 +82,48 @@ describe("Browser adapter", () => {
     const client = createGoSeek();
     const snapshot = await client.getSnapshot();
     logResult("browser.getSnapshot", snapshot);
-    expect(snapshot.memory).toEqual({
+    assert.deepEqual(snapshot.memory, {
       available: false,
       data: { approximateDeviceMemoryGB: null }
     });
-    expect(snapshot.cpu.data).toEqual({ logicalCores: null });
+    assert.deepEqual(snapshot.cpu.data, { logicalCores: null });
   });
 
   it("returns browser note for getMetrics and no-op dispose", async () => {
     const client = createGoSeek();
     const metrics = await client.getMetrics();
     logResult("browser.getMetrics", metrics);
-    expect(metrics.metadata.runtime).toBe("browser");
-    expect(metrics.note).toMatch(/not available/i);
-    expect(() => client.dispose()).not.toThrow();
+    assert.equal(metrics.metadata.runtime, "browser");
+    assert.match(metrics.note, /not available/i);
+    assert.doesNotThrow(() => client.dispose());
 
     const direct = createBrowserGoSeek();
     const alias = BrowserGoSeek();
-    expect(typeof direct.getSnapshot).toBe("function");
-    expect(typeof alias.getSnapshot).toBe("function");
+    assert.equal(typeof direct.getSnapshot, "function");
+    assert.equal(typeof alias.getSnapshot, "function");
   });
 
   it("handles undefined navigator gracefully in minimal runtimes", async () => {
-    vi.stubGlobal("navigator", undefined);
+    setNavigator(undefined);
 
     const client = createBrowserGoSeek();
     const caps = await client.getCapabilities();
-    expect(caps.hints).toEqual({
+    assert.deepEqual(caps.hints, {
       userAgentData: false,
       deviceMemory: false,
       hardwareConcurrency: false
     });
 
     const snapshot = await client.getSnapshot();
-    expect(snapshot.system).toEqual({
+    assert.deepEqual(snapshot.system, {
       available: true,
       data: { platform: null, userAgent: null }
     });
-    expect(snapshot.cpu).toEqual({
+    assert.deepEqual(snapshot.cpu, {
       available: true,
       data: { logicalCores: null }
     });
-    expect(snapshot.memory).toEqual({
+    assert.deepEqual(snapshot.memory, {
       available: false,
       data: { approximateDeviceMemoryGB: null }
     });

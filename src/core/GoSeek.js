@@ -5,6 +5,18 @@ import {
   getCapabilities
 } from "./collector.js";
 import { collectElevatedSnapshot, ELEVATED_SECTIONS } from "./elevated.js";
+
+const defaultDeps = { collectElevatedSnapshot };
+let deps = { ...defaultDeps };
+
+/**
+ * Override internal GoSeek dependencies in unit tests.
+ * @internal
+ * @param {Partial<typeof defaultDeps>} [overrides]
+ */
+export function setGoSeekDepsForTesting(overrides) {
+  deps = overrides ? { ...defaultDeps, ...overrides } : { ...defaultDeps };
+}
 import { createGoSeekMonitor } from "../monitoring/monitor.js";
 import {
   getBasicNetworkInfo,
@@ -145,7 +157,7 @@ export function createGoSeek() {
         return elevatedCache.get(cacheKey);
       }
 
-      const result = await collectElevatedSnapshot(options);
+      const result = await deps.collectElevatedSnapshot(options);
       if (cache) elevatedCache.set(cacheKey, result);
       return result;
     },

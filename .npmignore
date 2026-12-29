@@ -1,5 +1,3 @@
 tests/
 .github/
 jsconfig.json
-tsup.config.js
-vitest.config.js
