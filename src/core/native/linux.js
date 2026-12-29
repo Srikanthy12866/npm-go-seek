@@ -314,7 +314,8 @@ export async function getCpuTemperature() {
   for (const zone of zones) {
     if (!zone.startsWith("thermal_zone")) continue;
     const raw = await readText(`/sys/class/thermal/${zone}/temp`);
-    const val = raw ? Number(raw.trim()) : NaN;
+    const trimmed = raw?.trim();
+    const val = trimmed ? Number(trimmed) : NaN;
     if (Number.isFinite(val)) temps.push(val > 1000 ? Number((val / 1000).toFixed(2)) : val);
   }
   if (temps.length === 0) {
@@ -324,7 +325,8 @@ export async function getCpuTemperature() {
       for (const f of files) {
         if (!/^temp\d+_input$/.test(f)) continue;
         const raw = await readText(`/sys/class/hwmon/${hm}/${f}`);
-        const val = raw ? Number(raw.trim()) : NaN;
+        const trimmed = raw?.trim();
+        const val = trimmed ? Number(trimmed) : NaN;
         if (Number.isFinite(val)) temps.push(val > 1000 ? Number((val / 1000).toFixed(2)) : val);
       }
     }

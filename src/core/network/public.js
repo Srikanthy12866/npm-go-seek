@@ -187,21 +187,26 @@ export async function getPublicNetworkInfo(options = {}) {
           }
         };
 
+        const ispName = typeof conn.isp === "string" ? conn.isp : (typeof data.isp === "string" ? data.isp : null);
+        const ispOrg = typeof conn.org === "string" ? conn.org : (typeof data.org === "string" ? data.org : null);
+        const ispDomain = typeof conn.domain === "string" ? conn.domain : null;
         isp = {
-          available: true,
+          available: Boolean(ispName || ispOrg || ispDomain),
           data: {
-            name: typeof conn.isp === "string" ? conn.isp : (typeof data.isp === "string" ? data.isp : null),
-            organization: typeof conn.org === "string" ? conn.org : (typeof data.org === "string" ? data.org : null),
-            domain: typeof conn.domain === "string" ? conn.domain : null
+            name: ispName,
+            organization: ispOrg,
+            domain: ispDomain
           }
         };
 
         const rawAsn = conn.asn ?? data.asn ?? null;
+        const hasAsn = rawAsn !== null && rawAsn !== undefined && rawAsn !== "";
+        const parsedAsn = hasAsn ? Number(rawAsn) : NaN;
         asn = {
-          available: rawAsn !== null && rawAsn !== undefined && rawAsn !== "",
+          available: hasAsn,
           data: {
-            number: rawAsn !== null && rawAsn !== undefined && rawAsn !== "" ? Number(rawAsn) || String(rawAsn) : null,
-            organization: typeof conn.org === "string" ? conn.org : (typeof data.org === "string" ? data.org : null)
+            number: hasAsn ? (Number.isFinite(parsedAsn) ? parsedAsn : String(rawAsn)) : null,
+            organization: ispOrg
           }
         };
 

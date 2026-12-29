@@ -87,20 +87,28 @@ export function getCpuLoadFromOs() {
   if (prevCpuSample && prevCpuSample.cores.length === cores.length) {
     const deltaTotal = totalAll - prevCpuSample.total;
     const deltaIdle = totalIdle - prevCpuSample.idle;
-    currentLoad = deltaTotal > 0 ? Number((((deltaTotal - deltaIdle) / deltaTotal) * 100).toFixed(2)) : 0;
+    currentLoad = deltaTotal > 0
+      ? Number(Math.min(100, Math.max(0, ((deltaTotal - deltaIdle) / deltaTotal) * 100)).toFixed(2))
+      : 0;
 
     perCore = cores.map((core, index) => {
       const prev = prevCpuSample ? prevCpuSample.cores[index] : core;
       const dTotal = core.total - prev.total;
       const dIdle = core.idle - prev.idle;
       return {
-        load: dTotal > 0 ? Number((((dTotal - dIdle) / dTotal) * 100).toFixed(2)) : 0
+        load: dTotal > 0
+          ? Number(Math.min(100, Math.max(0, ((dTotal - dIdle) / dTotal) * 100)).toFixed(2))
+          : 0
       };
     });
   } else {
-    currentLoad = totalAll > 0 ? Number((((totalAll - totalIdle) / totalAll) * 100).toFixed(2)) : 0;
+    currentLoad = totalAll > 0
+      ? Number(Math.min(100, Math.max(0, ((totalAll - totalIdle) / totalAll) * 100)).toFixed(2))
+      : 0;
     perCore = cores.map((core) => ({
-      load: core.total > 0 ? Number((((core.total - core.idle) / core.total) * 100).toFixed(2)) : 0
+      load: core.total > 0
+        ? Number(Math.min(100, Math.max(0, ((core.total - core.idle) / core.total) * 100)).toFixed(2))
+        : 0
     }));
   }
 

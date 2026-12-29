@@ -1,4 +1,5 @@
-import { describe, it, expect } from "vitest";
+import os from "node:os";
+import { describe, it, expect, vi, afterEach } from "vitest";
 import {
   toArray,
   parseKeyValues,
@@ -89,6 +90,69 @@ describe("Native Node.js helpers", () => {
     expect(typeof provider.getCpuTemperature).toBe("function");
     expect(typeof provider.getDiskIO).toBe("function");
     expect(typeof provider.getNetworkStats).toBe("function");
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    resetCpuLoadSample();
+  });
+
+  it("returns a complete platform native provider for win32, darwin, and linux", () => {
+    const originalPlatform = process.platform;
+    const expectedMethods = [
+      "getSystemInfo",
+      "getCpuInfo",
+      "getMemoryInfo",
+      "getMotherboardInfo",
+      "getBiosInfo",
+      "getGpuInfo",
+      "getDiskInfo",
+      "getNetworkInfo",
+      "getUsbDevices",
+      "getPciDevices",
+      "getInstalledSoftware",
+      "getCpuTemperature",
+      "getDiskIO",
+      "getNetworkStats"
+    ];
+
+    try {
+      for (const platform of ["win32", "darwin", "linux"]) {
+        Object.defineProperty(process, "platform", { value: platform, configurable: true });
+        const provider = getNativeProvider();
+        for (const method of expectedMethods) {
+          expect(typeof provider[method], `${platform}.${method}`).toBe("function");
+        }
+      }
+    } finally {
+      Object.defineProperty(process, "platform", { value: originalPlatform, configurable: true });
+    }
+  });
+
+  it("clamps CPU load deltas to [0, 100] when virtualized counters skew", () => {
+    const cpuSpy = vi.spyOn(os, "cpus");
+    resetCpuLoadSample();
+
+    cpuSpy.mockReturnValueOnce([
+      { model: "vCPU", speed: 2400, times: { user: 100, nice: 0, sys: 50, idle: 100, irq: 0 } }
+    ]);
+    getCpuLoadFromOs();
+
+    // Negative idle delta (idle decreased while total increased) -> would exceed 100% without clamping
+    cpuSpy.mockReturnValueOnce([
+      { model: "vCPU", speed: 2400, times: { user: 150, nice: 0, sys: 100, idle: 50, irq: 0 } }
+    ]);
+    const high = getCpuLoadFromOs();
+    expect(high.currentLoad).toBe(100);
+    expect(high.cpus[0].load).toBe(100);
+
+    // Idle grew faster than total -> would go below 0% without clamping
+    cpuSpy.mockReturnValueOnce([
+      { model: "vCPU", speed: 2400, times: { user: 100, nice: 0, sys: 50, idle: 200, irq: 0 } }
+    ]);
+    const low = getCpuLoadFromOs();
+    expect(low.currentLoad).toBe(0);
+    expect(low.cpus[0].load).toBe(0);
   });
 
   it("parses both 10-column and 11-column macOS netstat -ibn rows accurately", () => {

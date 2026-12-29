@@ -86,4 +86,30 @@ describe("Browser adapter", () => {
     expect(typeof direct.getSnapshot).toBe("function");
     expect(typeof alias.getSnapshot).toBe("function");
   });
+
+  it("handles undefined navigator gracefully in minimal runtimes", async () => {
+    vi.stubGlobal("navigator", undefined);
+
+    const client = createBrowserGoSeek();
+    const caps = await client.getCapabilities();
+    expect(caps.hints).toEqual({
+      userAgentData: false,
+      deviceMemory: false,
+      hardwareConcurrency: false
+    });
+
+    const snapshot = await client.getSnapshot();
+    expect(snapshot.system).toEqual({
+      available: true,
+      data: { platform: null, userAgent: null }
+    });
+    expect(snapshot.cpu).toEqual({
+      available: true,
+      data: { logicalCores: null }
+    });
+    expect(snapshot.memory).toEqual({
+      available: false,
+      data: { approximateDeviceMemoryGB: null }
+    });
+  });
 });

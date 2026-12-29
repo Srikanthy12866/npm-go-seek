@@ -1,5 +1,36 @@
 # Changelog
 
+## 1.0.2
+
+> **Patch Release (`black-cat`):** Bug fixes for macOS elevated snapshot scripts, monitor lifecycle safety, network parsers, Windows Wi-Fi/link-speed detection, input validation, public network metadata accuracy, Linux thermal parsing, and CPU load clamping.
+
+### Bug Fixes
+
+#### Elevated Snapshot (`macOS`)
+- Sanitized newlines in `asQuote()` so multi-line `reason` strings do not cause `osascript` syntax errors.
+- Updated `buildPosixScript()` on macOS to emit `key=value` `sw_vers` fields (`productName`, `productVersion`, `buildVersion`, `model`) so `parsePosixOutput()` captures system metadata accurately.
+- Removed `|| echo "thermal unavailable"` fallback from macOS `thermal` collection so failed `powermetrics` calls report `{ available: false }` honestly instead of `{ available: true, data: "thermal unavailable" }`.
+
+#### Monitoring & Client Lifecycle
+- Guarded `emitter.emit("error", error)` in `GoSeekMonitor` with `if (running)` so late rejections after `stop()`/`dispose()` do not throw uncaught `EventEmitter` errors.
+- Re-tracked restarted monitors in `createGoSeek().startMonitoring()` using `monitor.on("started", ...)` and `monitor.on("stopped", ...)` so `stopMonitoring()` and `dispose()` continue to stop monitors restarted after `stop()`.
+
+#### Network Parsers, Public Info & Validation
+- Replaced `parseNmcliWifi()`'s lookbehind split and two-pass unescape with a single-pass scanner (`splitNmcliFields()`) to handle SSIDs ending in escaped backslashes (`\\`).
+- Updated `parseMacOsIfconfigLinkSpeeds()` regexes to support fractional speeds (e.g., `2.5Gbase-T` -> `2500` Mbps).
+- Updated `parseEndpoint()` and `parseNetstatConnections()` to return `port: null` instead of `0` when the port token is empty.
+- Updated `parseWindowsNetshWifi()` to split multi-adapter `netsh wlan show interfaces` output into blocks and prefer the first connected interface.
+- Fixed Windows `getLinkSpeeds()` Wi-Fi detection to check both `MediaType` and `Name` combined instead of falling back to `Name` only when `MediaType` is null.
+- Validated `sections` in `getAdvancedNetworkInfo()` and `types` in `getDnsRecords()` are arrays, throwing `GoSeekError` (`INVALID_INPUT`) otherwise.
+- Fixed `getPublicNetworkInfo()` to set `isp.available` based on actual ISP fields and to preserve numeric `0` ASN values instead of coercing them to `"0"`.
+
+#### Native Collectors
+- Trimmed raw sysfs strings before numeric conversion in Linux `getCpuTemperature()` so whitespace-only files do not report `0°C`.
+- Clamped `getCpuLoadFromOs()` aggregate and per-core load percentages to `[0, 100]`.
+
+### Tests
+- Added regression tests covering macOS elevated `system`/`thermal` scripts, monitor late rejection after `dispose()`, monitor re-tracking across restart, `parseNmcliWifi()` trailing escaped backslashes, fractional `2.5Gbase-T` speeds, empty endpoint ports, multi-adapter `netsh` Wi-Fi parsing, non-array `types`/`sections` validation, `isp.available`, and numeric ASN `0`.
+
 ## 1.0.1
 
 > **Patch Release (`black-cat`):** Cross-platform bug fixes for Windows PowerShell collectors, macOS network parsers, Linux/POSIX elevated snapshots, monitor lifecycle events, connectivity resource handling, and browser TypeScript exports.

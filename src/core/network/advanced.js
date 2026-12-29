@@ -128,20 +128,45 @@ export function parseResolvConf(text) {
 }
 
 /**
+ * Split an nmcli terse-mode line on unescaped colons and unescape `\\` and `\:`.
+ * @param {string} line
+ * @returns {string[]}
+ */
+function splitNmcliFields(line) {
+  /** @type {string[]} */
+  const fields = [];
+  let current = "";
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === "\\" && i + 1 < line.length) {
+      const next = line[i + 1];
+      if (next === ":" || next === "\\") {
+        current += next;
+        i++;
+        continue;
+      }
+    }
+    if (ch === ":") {
+      fields.push(current);
+      current = "";
+    } else {
+      current += ch;
+    }
+  }
+  fields.push(current);
+  return fields;
+}
+
+/**
  * Parse `nmcli -t -f ACTIVE,SSID,SIGNAL,RATE,DEVICE dev wifi` output on Linux.
- * Handles nmcli terse-mode escaped colons (`\:`) inside field values such as SSIDs.
+ * Handles nmcli terse-mode escaped colons (`\:`) and backslashes (`\\`) inside field values such as SSIDs.
  * @param {string} text
  */
 export function parseNmcliWifi(text) {
-  const unescapeNmcli = (/** @type {string | undefined} */ value) =>
-    value ? value.replace(/\\:/g, ":").replace(/\\\\/g, "\\") : "";
-
   for (const line of text.split(/\r?\n/)) {
     if (!line.trim()) continue;
-    const [active, rawSsid, signal, rate, rawDevice] = line.split(/(?<!\\):/);
+    const [active, ssid, signal, rate, device] = splitNmcliFields(line);
     if (active === "yes") {
-      const ssid = unescapeNmcli(rawSsid);
-      const device = unescapeNmcli(rawDevice);
       const parsedSignal = signal !== undefined && signal !== "" ? Number(signal) : NaN;
       const rateMatch = String(rate ?? "").match(/([\d.]+)/);
       return {
@@ -188,8 +213,8 @@ export function parseMacOsIfconfigLinkSpeeds(text) {
     }
     if (!current) continue;
     if (line.includes("media:")) {
-      const gbps = line.match(/(\d+)Gbase/i);
-      const mbps = line.match(/(\d+)base/i);
+      const gbps = line.match(/(\d+(?:\.\d+)?)Gbase/i);
+      const mbps = line.match(/(\d+(?:\.\d+)?)base/i);
       current.linkSpeedMbps = gbps ? Number(gbps[1]) * 1000 : (mbps ? Number(mbps[1]) : null);
       if (current.type !== "loopback") {
         current.type = /autoselect/i.test(line) ? "ethernet" : "unknown";
@@ -210,26 +235,56 @@ export function parseMacOsIfconfigLinkSpeeds(text) {
  * @param {string} text
  */
 export function parseWindowsNetshWifi(text) {
-  /** @type {Record<string, string>} */
-  const fields = {};
+  /** @type {Array<Record<string, string>>} */
+  const blocks = [];
+  /** @type {Record<string, string> | null} */
+  let current = null;
+
   for (const line of text.split(/\r?\n/)) {
     const idx = line.indexOf(":");
     if (idx <= 0) continue;
     const key = line.slice(0, idx).trim().toLowerCase();
     const val = line.slice(idx + 1).trim();
-    if (key && !(key in fields)) fields[key] = val;
+    if (!key) continue;
+    if (key === "name") {
+      if (current && "name" in current) {
+        blocks.push(current);
+        current = {};
+      } else if (!current) {
+        current = {};
+      }
+      current[key] = val;
+      continue;
+    }
+    if (!current) current = {};
+    if (!(key in current)) current[key] = val;
   }
-  const connected = (fields.state ?? "").toLowerCase() === "connected";
-  const signalMatch = (fields.signal ?? "").match(/(\d+)/);
-  const rxSpeedMatch = (fields["receive rate (mbps)"] ?? "").match(/([\d.]+)/);
-  const txSpeedMatch = (fields["transmit rate (mbps)"] ?? "").match(/([\d.]+)/);
-  return {
-    connected,
-    interface: fields.name ?? null,
-    ssid: fields.ssid ?? null,
-    signalStrength: signalMatch ? Number(signalMatch[1]) : null,
-    linkSpeedMbps: rxSpeedMatch ? Number(rxSpeedMatch[1]) : (txSpeedMatch ? Number(txSpeedMatch[1]) : null)
-  };
+  if (current) blocks.push(current);
+
+  const parsed = blocks.map((fields) => {
+    const connected = (fields.state ?? "").toLowerCase() === "connected";
+    const signalMatch = (fields.signal ?? "").match(/(\d+)/);
+    const rxSpeedMatch = (fields["receive rate (mbps)"] ?? "").match(/([\d.]+)/);
+    const txSpeedMatch = (fields["transmit rate (mbps)"] ?? "").match(/([\d.]+)/);
+    return {
+      connected,
+      interface: fields.name ?? null,
+      ssid: fields.ssid ?? null,
+      signalStrength: signalMatch ? Number(signalMatch[1]) : null,
+      linkSpeedMbps: rxSpeedMatch ? Number(rxSpeedMatch[1]) : (txSpeedMatch ? Number(txSpeedMatch[1]) : null)
+    };
+  });
+
+  return (
+    parsed.find((item) => item.connected) ??
+    parsed[0] ?? {
+      connected: false,
+      interface: null,
+      ssid: null,
+      signalStrength: null,
+      linkSpeedMbps: null
+    }
+  );
 }
 
 /**
@@ -241,14 +296,18 @@ export function parseEndpoint(endpoint) {
   if (value.startsWith("[")) {
     const idx = value.lastIndexOf("]:");
     if (idx !== -1) {
-      const port = Number(value.slice(idx + 2));
-      return { address: value.slice(1, idx), port: Number.isFinite(port) ? port : null };
+      const portStr = value.slice(idx + 2);
+      const port = portStr === "" || portStr === "*" ? null : Number(portStr);
+      return {
+        address: value.slice(1, idx),
+        port: port !== null && Number.isFinite(port) ? port : null
+      };
     }
   }
   const lastColon = value.lastIndexOf(":");
   if (lastColon === -1) return { address: value, port: null };
   const portStr = value.slice(lastColon + 1);
-  const port = portStr === "*" ? null : Number(portStr);
+  const port = portStr === "" || portStr === "*" ? null : Number(portStr);
   return {
     address: value.slice(0, lastColon),
     port: port !== null && Number.isFinite(port) ? port : null
@@ -295,7 +354,7 @@ export function parseNetstatConnections(text) {
       const idx = token.lastIndexOf(".");
       if (idx === -1) return { address: token, port: null };
       const portStr = token.slice(idx + 1);
-      const port = portStr === "*" ? null : Number(portStr);
+      const port = portStr === "" || portStr === "*" ? null : Number(portStr);
       return {
         address: token.slice(0, idx),
         port: port !== null && Number.isFinite(port) ? port : null
@@ -582,7 +641,7 @@ export async function getLinkSpeeds() {
       const linkSpeedMbps = gbps ? Number(gbps[1]) * 1000 : (mbps ? Number(mbps[1]) : null);
       return {
         interface: String(item.Name ?? ""),
-        type: /802\.11|wireless|wi-fi/i.test(String(item.MediaType ?? item.Name ?? "")) ? "wifi" : "ethernet",
+        type: /802\.11|wireless|wi-fi/i.test(`${item.MediaType ?? ""} ${item.Name ?? ""}`) ? "wifi" : "ethernet",
         status: String(item.Status ?? "unknown").toLowerCase(),
         linkSpeedMbps
       };
@@ -787,6 +846,12 @@ export async function getAdvancedNetworkInfo(options = {}) {
   const defaultSections = mode === "advanced"
     ? ALL_ADVANCED_NETWORK_SECTIONS
     : BASIC_ADVANCED_NETWORK_SECTIONS;
+
+  if (sections !== undefined && !Array.isArray(sections)) {
+    throw createGoSeekError("Expected sections to be an array of section names.", {
+      code: "INVALID_INPUT"
+    });
+  }
 
   const selected = sections ? [...new Set(sections)] : [...defaultSections];
   if (selected.length === 0) {

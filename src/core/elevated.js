@@ -97,7 +97,7 @@ function shQuote(value) {
  * @returns {string}
  */
 function asQuote(value) {
-  return `"${String(value).replaceAll("\\", "\\\\").replaceAll('"', '\\"')}"`;
+  return `"${String(value).replace(/[\r\n]+/g, " ").replaceAll("\\", "\\\\").replaceAll('"', '\\"')}"`;
 }
 
 /**
@@ -314,7 +314,9 @@ export function buildPosixScript(platform, sections, outPath, boundary) {
     }
   } else {
     if (has("system")) {
-      lines.push("emit system sh -c 'sw_vers; printf \"model=%s\\n\" \"$(sysctl -n hw.model 2>/dev/null)\"'");
+      lines.push(
+        "emit system sh -c 'printf \"productName=%s\\nproductVersion=%s\\nbuildVersion=%s\\nmodel=%s\\n\" \"$(sw_vers -productName 2>/dev/null)\" \"$(sw_vers -productVersion 2>/dev/null)\" \"$(sw_vers -buildVersion 2>/dev/null)\" \"$(sysctl -n hw.model 2>/dev/null)\"'"
+      );
     }
     if (has("bios") || has("motherboard")) {
       const target = has("bios") ? "bios" : "motherboard";
@@ -331,7 +333,7 @@ export function buildPosixScript(platform, sections, outPath, boundary) {
     if (has("usb")) lines.push("emit usb system_profiler SPUSBDataType -json");
     if (has("pci")) lines.push("emit pci system_profiler SPPCIDataType -json");
     if (has("thermal")) {
-      lines.push("emit thermal sh -c 'powermetrics -n 1 -i 200 --samplers thermal 2>/dev/null || echo \"thermal unavailable\"'");
+      lines.push("emit thermal sh -c 'powermetrics -n 1 -i 200 --samplers thermal 2>/dev/null'");
     }
   }
 

@@ -183,4 +183,77 @@ describe("Elevated snapshot", () => {
     expect(script).toContain("if [ -r /sys/class/dmi/id/$f ]; then");
     expect(script).not.toContain("[ -r /sys/class/dmi/id/$f ] &&");
   });
+
+  it("emits key=value system output and fails thermal honestly on macOS POSIX script", () => {
+    const boundary = "GOSEEK_MAC_SYS";
+    const script = buildPosixScript("darwin", ["system", "thermal"], "/tmp/out.txt", boundary);
+    expect(script).toContain("productName=%s");
+    expect(script).toContain("productVersion=%s");
+    expect(script).toContain("buildVersion=%s");
+    expect(script).toContain("model=%s");
+    expect(script).not.toContain('echo "thermal unavailable"');
+
+    const sample = [
+      "",
+      `${boundary}:system`,
+      "productName=macOS",
+      "productVersion=15.1",
+      "buildVersion=24B83",
+      "model=Mac14,2",
+      `${boundary}:thermal`,
+      "__GOSEEK_ERR__"
+    ].join("\n");
+
+    const parsed = parsePosixOutput(sample, boundary, ["system", "thermal"], "darwin");
+    expect(parsed.system).toEqual({
+      available: true,
+      data: {
+        productName: "macOS",
+        productVersion: "15.1",
+        buildVersion: "24B83",
+        model: "Mac14,2"
+      }
+    });
+    expect(parsed.thermal.available).toBe(false);
+  });
+
+  it("rejects with UNSUPPORTED_PLATFORM on unsupported operating systems", async () => {
+    const originalPlatform = process.platform;
+    Object.defineProperty(process, "platform", { value: "freebsd", configurable: true });
+    try {
+      await expect(collectElevatedSnapshot({ sections: ["bios"] })).rejects.toMatchObject({
+        name: "GoSeekError",
+        code: "UNSUPPORTED_PLATFORM"
+      });
+    } finally {
+      Object.defineProperty(process, "platform", { value: originalPlatform, configurable: true });
+    }
+  });
+
+  it("escapes paths containing both spaces and single quotes in Windows UAC command", () => {
+    const cmd = buildWindowsElevationCommand("C:\\Users\\O'Brien Jr\\Temp\\collect.ps1");
+    expect(cmd).toContain("'\"C:\\Users\\O''Brien Jr\\Temp\\collect.ps1\"'");
+  });
+
+  it("parses CRLF-delimited output cleanly in parsePosixOutput", () => {
+    const boundary = "GOSEEK_CRLF";
+    const sample = [
+      "",
+      `${boundary}:bios`,
+      "bios_vendor=TestVendor",
+      'bios_version="2.0.1"',
+      `${boundary}:thermal`,
+      "x86_pkg_temp=48000"
+    ].join("\r\n");
+
+    const parsed = parsePosixOutput(sample, boundary, ["bios", "thermal"], "linux");
+    expect(parsed.bios).toEqual({
+      available: true,
+      data: { bios_vendor: "TestVendor", bios_version: "2.0.1" }
+    });
+    expect(parsed.thermal).toEqual({
+      available: true,
+      data: { x86_pkg_temp: "48000" }
+    });
+  });
 });

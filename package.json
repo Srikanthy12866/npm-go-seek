@@ -1,6 +1,6 @@
 {
   "name": "go-seek",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Cross-platform operating-system and hardware information utilities for Node.js, Electron, and browsers.",
   "license": "MIT",
   "type": "module",

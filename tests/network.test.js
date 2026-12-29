@@ -12,7 +12,7 @@ const dnsMock = vi.hoisted(() => ({
   resolveSoa: vi.fn(),
   resolveSrv: vi.fn(),
   reverse: vi.fn(),
-  getServers: vi.fn()
+  getServers: vi.fn(() => ["8.8.8.8", "1.1.1.1"])
 }));
 
 vi.mock("node:dns/promises", () => ({
@@ -156,6 +156,9 @@ describe("Network Information — Section 3 (DNS)", () => {
       code: "INVALID_INPUT"
     });
     await expect(getDnsRecords("example.com", { types: ["BOGUS"] })).rejects.toMatchObject({
+      code: "INVALID_INPUT"
+    });
+    await expect(getDnsRecords("example.com", { types: /** @type {any} */ ("A") })).rejects.toMatchObject({
       code: "INVALID_INPUT"
     });
     await expect(reverseDnsLookup("not-an-ip")).rejects.toMatchObject({
@@ -308,10 +311,38 @@ describe("Network Information — Section 5 (Public Network)", () => {
     expect(info.ipv4).toEqual({ available: true, data: "198.51.100.5" });
     expect(info.ipv6).toEqual({ available: false, error: "No IPv6 route" });
     expect(info.country.available).toBe(true);
+    expect(info.isp.available).toBe(false);
+  });
+
+  it("preserves numeric ASN 0 instead of coercing to string", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url) => {
+        const target = String(url);
+        if (target.includes("api4")) return { ok: true, status: 200, json: async () => ({ ip: "198.51.100.5" }) };
+        if (target.includes("api6")) throw new Error("No IPv6 route");
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ success: true, connection: { asn: 0, isp: "" } })
+        };
+      })
+    );
+
+    const info = await getPublicNetworkInfo();
+    expect(info.asn).toEqual({
+      available: true,
+      data: { number: 0, organization: null }
+    });
+    expect(info.isp.available).toBe(false);
   });
 });
 
 describe("Network Information — Sections 6, 7 & 8 (Advanced Parsers, Modes, Client)", () => {
+  beforeEach(() => {
+    dnsMock.getServers.mockReturnValue(["8.8.8.8", "1.1.1.1"]);
+  });
+
   it("parses Linux, macOS, and Windows routes, DNS, Wi-Fi, and socket outputs", () => {
     expect(hexToIpv4("0101A8C0")).toBe("192.168.1.1");
     expect(hexToIpv4("00000000")).toBe("0.0.0.0");
@@ -360,17 +391,29 @@ describe("Network Information — Sections 6, 7 & 8 (Advanced Parsers, Modes, Cl
       linkSpeedMbps: 130
     });
 
+    expect(parseNmcliWifi("yes:Office\\\\:82:866 Mbit/s:wlan0")).toEqual({
+      connected: true,
+      interface: "wlan0",
+      ssid: "Office\\",
+      signalStrength: 82,
+      linkSpeedMbps: 866
+    });
+
     const macIfconfig = [
       "en0: flags=8863<UP,BROADCAST,SMART,RUNNING,SIMPLEX,MULTICAST> mtu 1500",
       "\tmedia: autoselect (1000baseT <full-duplex>)",
       "\tstatus: active",
       "en1: flags=8863<UP,BROADCAST,SMART,RUNNING,SIMPLEX,MULTICAST> mtu 1500",
       "\tmedia: autoselect (none)",
-      "\tstatus: inactive"
+      "\tstatus: inactive",
+      "en2: flags=8863<UP,BROADCAST,SMART,RUNNING,SIMPLEX,MULTICAST> mtu 1500",
+      "\tmedia: autoselect (2.5Gbase-T <full-duplex>)",
+      "\tstatus: active"
     ].join("\n");
     expect(parseMacOsIfconfigLinkSpeeds(macIfconfig)).toEqual([
       { interface: "en0", type: "ethernet", status: "up", linkSpeedMbps: 1000 },
-      { interface: "en1", type: "ethernet", status: "down", linkSpeedMbps: null }
+      { interface: "en1", type: "ethernet", status: "down", linkSpeedMbps: null },
+      { interface: "en2", type: "ethernet", status: "up", linkSpeedMbps: 2500 }
     ]);
 
     expect(
@@ -385,8 +428,29 @@ describe("Network Information — Sections 6, 7 & 8 (Advanced Parsers, Modes, Cl
       linkSpeedMbps: 433.3
     });
 
+    expect(
+      parseWindowsNetshWifi([
+        "There are 2 interfaces on the system:",
+        "Name                   : Wi-Fi 1",
+        "State                  : disconnected",
+        "Name                   : Wi-Fi 2",
+        "State                  : connected",
+        "SSID                   : ConnectedNet",
+        "Receive rate (Mbps)    : 866.7",
+        "Signal                 : 88%"
+      ].join("\r\n"))
+    ).toEqual({
+      connected: true,
+      interface: "Wi-Fi 2",
+      ssid: "ConnectedNet",
+      signalStrength: 88,
+      linkSpeedMbps: 866.7
+    });
+
     expect(parseEndpoint("[::1]:8080")).toEqual({ address: "::1", port: 8080 });
     expect(parseEndpoint("127.0.0.1:443")).toEqual({ address: "127.0.0.1", port: 443 });
+    expect(parseEndpoint("127.0.0.1:")).toEqual({ address: "127.0.0.1", port: null });
+    expect(parseEndpoint("[::1]:")).toEqual({ address: "::1", port: null });
 
     const ssEntries = parseSsConnections(
       "tcp LISTEN 0 128 0.0.0.0:22 0.0.0.0:*\ntcp ESTAB 0 0 10.0.0.5:51234 93.184.216.34:443"
@@ -396,11 +460,12 @@ describe("Network Information — Sections 6, 7 & 8 (Advanced Parsers, Modes, Cl
     expect(ssEntries[1]).toMatchObject({ protocol: "tcp", state: "ESTAB", remotePort: 443 });
 
     const macNetstat = parseNetstatConnections(
-      "tcp4 0 0 127.0.0.1.3000 *.* LISTEN\ntcp4 0 0 192.168.1.5.54321 1.1.1.1.443 ESTABLISHED"
+      "tcp4 0 0 127.0.0.1.3000 *.* LISTEN\ntcp4 0 0 192.168.1.5.54321 1.1.1.1.443 ESTABLISHED\ntcp4 0 0 127.0.0.1. *.* LISTEN"
     );
-    expect(macNetstat).toHaveLength(2);
+    expect(macNetstat).toHaveLength(3);
     expect(macNetstat[0]).toMatchObject({ protocol: "tcp4", state: "LISTEN", localPort: 3000 });
     expect(macNetstat[1]).toMatchObject({ protocol: "tcp4", state: "ESTABLISHED", remotePort: 443 });
+    expect(macNetstat[2]).toMatchObject({ protocol: "tcp4", state: "LISTEN", localPort: null });
   });
 
   it("supports basic and advanced modes without requiring any user approval parameter", async () => {
@@ -423,6 +488,9 @@ describe("Network Information — Sections 6, 7 & 8 (Advanced Parsers, Modes, Cl
       code: "INVALID_INPUT"
     });
     await expect(getAdvancedNetworkInfo({ sections: ["unknownSection"] })).rejects.toMatchObject({
+      code: "INVALID_INPUT"
+    });
+    await expect(getAdvancedNetworkInfo({ sections: /** @type {any} */ ("gateway") })).rejects.toMatchObject({
       code: "INVALID_INPUT"
     });
   });

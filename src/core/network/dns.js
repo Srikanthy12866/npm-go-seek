@@ -69,6 +69,11 @@ const recordResolvers = {
  */
 export async function getDnsRecords(hostname, options = {}) {
   const target = assertNonEmptyString(hostname, "hostname");
+  if (options.types !== undefined && !Array.isArray(options.types)) {
+    throw createGoSeekError("Expected types to be an array of DNS record types.", {
+      code: "INVALID_INPUT"
+    });
+  }
   const requested = options.types ? [...new Set(options.types.map((t) => String(t).toUpperCase()))] : [...DNS_RECORD_TYPES];
 
   if (requested.length === 0) {

@@ -169,7 +169,10 @@ export function createGoSeek() {
       assertActive();
       const monitor = createGoSeekMonitor(options);
       monitors.add(monitor);
-      monitor.once("stopped", () => monitors.delete(monitor));
+      monitor.on("started", () => {
+        if (!disposed) monitors.add(monitor);
+      });
+      monitor.on("stopped", () => monitors.delete(monitor));
       monitor.start();
       return monitor;
     },

@@ -157,4 +157,41 @@ describe("GoSeekMonitor", () => {
     expect(monitor.running).toBe(true);
     monitor.dispose();
   });
+
+  it("does not emit an error when an in-flight tick rejects after dispose()", async () => {
+    let rejectFirst;
+    collectorMock.collectMetrics.mockImplementationOnce(
+      () => new Promise((_, reject) => { rejectFirst = reject; })
+    );
+
+    const monitor = createGoSeekMonitor({ interval: 500 });
+    const onError = vi.fn();
+    monitor.on("error", onError);
+    monitor.start();
+    monitor.dispose();
+
+    rejectFirst(new Error("late failure"));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it("re-tracks a monitor restarted after stop() so client.stopMonitoring() and dispose() stop it", () => {
+    const client = createGoSeek();
+    const monitor = client.startMonitoring({ interval: 500 });
+
+    monitor.stop();
+    expect(monitor.running).toBe(false);
+
+    monitor.start();
+    expect(monitor.running).toBe(true);
+
+    client.stopMonitoring();
+    expect(monitor.running).toBe(false);
+
+    monitor.start();
+    expect(monitor.running).toBe(true);
+
+    client.dispose();
+    expect(monitor.running).toBe(false);
+  });
 });

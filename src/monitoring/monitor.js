@@ -33,7 +33,7 @@ export function createGoSeekMonitor({ interval = 2000 } = {}) {
       const metrics = await collectMetrics();
       if (running) emitter.emit("metrics", metrics);
     } catch (error) {
-      emitter.emit("error", error);
+      if (running) emitter.emit("error", error);
     } finally {
       inFlight = false;
     }
