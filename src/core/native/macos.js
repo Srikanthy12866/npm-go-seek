@@ -1,9 +1,11 @@
 import { statfs } from "node:fs/promises";
 import {
+  enrichNetworkStatsWithRates,
   getCpuFromOs,
   getMemoryFromOs,
   getNetworkInterfacesFromOs,
   getSystemFromOs,
+  parsePsProcesses,
   runCommand
 } from "./helpers.js";
 
@@ -103,6 +105,41 @@ export async function getGpuInfo() {
   return { controllers, displays };
 }
 
+/**
+ * Parse macOS `df -kP` output into local `/dev/` filesystem entries.
+ * @param {string} text
+ */
+export function parseMacOsDf(text) {
+  /** @type {Array<Record<string, unknown>>} */
+  const filesystems = [];
+  const seen = new Set();
+
+  for (const line of text.split(/\r?\n/).slice(1)) {
+    const cols = line.trim().split(/\s+/);
+    if (cols.length < 6) continue;
+    const fs = cols[0];
+    if (!fs.startsWith("/dev/")) continue;
+    const mount = cols.slice(5).join(" ");
+    if (seen.has(mount)) continue;
+    seen.add(mount);
+
+    const size = Number(cols[1]) * 1024;
+    const used = Number(cols[2]) * 1024;
+    const available = Number(cols[3]) * 1024;
+    filesystems.push({
+      fs,
+      mount,
+      type: "apfs",
+      size,
+      used,
+      available,
+      use: size > 0 ? Number(((used / size) * 100).toFixed(2)) : 0,
+      rw: true
+    });
+  }
+  return filesystems;
+}
+
 export async function getDiskInfo() {
   /** @type {Array<Record<string, unknown>>} */
   let layout = [];
@@ -123,24 +160,33 @@ export async function getDiskInfo() {
   }
 
   /** @type {Array<Record<string, unknown>>} */
-  const filesystems = [];
+  let filesystems = [];
   try {
-    const stats = await statfs("/");
-    const size = stats.blocks * stats.bsize;
-    const available = stats.bavail * stats.bsize;
-    const used = Math.max(0, size - stats.bfree * stats.bsize);
-    filesystems.push({
-      fs: "/",
-      mount: "/",
-      type: "apfs",
-      size,
-      used,
-      available,
-      use: size > 0 ? Number(((used / size) * 100).toFixed(2)) : 0,
-      rw: true
-    });
+    const dfOut = await runCommand("df", ["-kP"]);
+    filesystems = parseMacOsDf(dfOut);
   } catch {
-    // ignore
+    filesystems = [];
+  }
+
+  if (filesystems.length === 0) {
+    try {
+      const stats = await statfs("/");
+      const size = stats.blocks * stats.bsize;
+      const available = stats.bavail * stats.bsize;
+      const used = Math.max(0, size - stats.bfree * stats.bsize);
+      filesystems.push({
+        fs: "/",
+        mount: "/",
+        type: "apfs",
+        size,
+        used,
+        available,
+        use: size > 0 ? Number(((used / size) * 100).toFixed(2)) : 0,
+        rw: true
+      });
+    } catch {
+      // ignore
+    }
   }
   return { layout, filesystems };
 }
@@ -208,5 +254,65 @@ export function parseMacOsNetstatStats(out) {
 
 export async function getNetworkStats() {
   const out = await runCommand("netstat", ["-ibn"]);
-  return parseMacOsNetstatStats(out);
+  return enrichNetworkStatsWithRates(parseMacOsNetstatStats(out));
+}
+
+/**
+ * Parse macOS `pmset -g batt` output into a normalized battery info object.
+ * @param {string} text
+ */
+export function parseMacOsPmsetBattery(text) {
+  const acConnected = /'AC Power'/i.test(text);
+  const match = text.match(/(\d+)%;\s*([^;]+);/);
+  if (!match) {
+    return {
+      hasBattery: false,
+      isCharging: false,
+      acConnected: /Power/i.test(text) ? acConnected : null,
+      percent: null,
+      status: "no-battery",
+      cycleCount: null,
+      healthPercent: null,
+      batteries: []
+    };
+  }
+
+  const percent = Number(match[1]);
+  const status = match[2].trim();
+  const isCharging = /^charging$/i.test(status);
+  const battery = {
+    name: "InternalBattery",
+    status,
+    isCharging,
+    percent,
+    cycleCount: null,
+    maxCapacity: null,
+    designCapacity: null,
+    currentCapacity: null,
+    healthPercent: null,
+    voltage: null,
+    manufacturer: "Apple",
+    model: null
+  };
+
+  return {
+    hasBattery: true,
+    isCharging,
+    acConnected,
+    percent,
+    status,
+    cycleCount: null,
+    healthPercent: null,
+    batteries: [battery]
+  };
+}
+
+export async function getBatteryInfo() {
+  const out = await runCommand("pmset", ["-g", "batt"]);
+  return parseMacOsPmsetBattery(out);
+}
+
+export async function getProcesses() {
+  const out = await runCommand("ps", ["-axo", "pid=,ppid=,pcpu=,pmem=,rss=,state=,user=,comm="]);
+  return parsePsProcesses(out);
 }

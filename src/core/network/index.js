@@ -10,8 +10,10 @@ export {
   checkTcpConnectivity,
   checkPortAccessibility,
   checkHttpConnectivity,
-  checkHttpsConnectivity
+  checkHttpsConnectivity,
+  measureTcpLatency
 } from "./connectivity.js";
+export { getTlsCertificate } from "./tls.js";
 export { getPublicIp, getPublicNetworkInfo } from "./public.js";
 export {
   BASIC_ADVANCED_NETWORK_SECTIONS,
@@ -25,5 +27,7 @@ export {
   getActiveConnections,
   getListeningPorts,
   getFirewallRules,
+  getProxyConfig,
+  getVpnInterfaces,
   getAdvancedNetworkInfo
 } from "./advanced.js";

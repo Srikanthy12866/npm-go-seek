@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.2.0
+
+> **Minor Release (`black-cat`):** Zero-dependency diagnostics suite expansion — CLI, TLS certificate inspector, battery/power, environment/container/VM detection, process listing, privacy redaction, monitor threshold alerts, live throughput/IOPS rates, TCP latency/jitter, proxy & VPN detection, and multi-mount filesystems.
+
+### New Features
+- **Zero-dependency CLI (`bin/go-seek.js` / `src/cli.js`):** Added `npx go-seek` with `snapshot`, `metrics [--watch]`, `network`, `battery`, `env`, `processes`, `tls <host>`, `check <target>`, `--redact`, `--json`, `--version`, and `--help`.
+- **TLS/SSL Certificate Inspector (`getTlsCertificate`):** Inspects peer certificates via `node:tls` (subject, issuer, SANs, validity dates, `daysRemaining`, `expired`, protocol, cipher, fingerprint).
+- **Battery & Power Status (`getBatteryInfo`):** Cross-platform battery/AC info via Linux `/sys/class/power_supply/*`, macOS `pmset -g batt`, and Windows `Win32_Battery`.
+- **Privacy Redaction (`redactSnapshot`, `getSnapshot({ redact })`):** Pure-JS (Node, Electron, and Browser) deep redaction supporting masking, deterministic FNV-1a hashing (`hash: true`), custom `fields`, and circular-reference safety.
+- **Environment, Container, WSL & VM Detection (`getEnvironmentInfo`):** Detects Docker, Kubernetes, Podman, LXC, containerd, WSL 1/2, hypervisors, CI providers, privilege level, shell, timezone, and locale.
+- **Processes & Top Consumers (`getProcesses`, `getTopProcesses`):** Lists running processes on Linux/macOS/Windows and sorts top CPU or memory consumers with strict input validation.
+- **Monitor Threshold Alerts:** Added `thresholds` (`cpu`, `memory`, `temperature`) and `alertCooldownMs` to `createGoSeekMonitor` / `startMonitoring()`, emitting `"alert"` events with cooldown protection.
+- **Live Throughput & IOPS Rates:** Enriched `getNetworkStats()` with `rx_sec`/`tx_sec` and Linux `getDiskIO()` with `rIO_sec`/`wIO_sec` per-second rate deltas.
+- **Network Diagnostics Extras:** Added `measureTcpLatency` (min/avg/max/jitter/loss), `getProxyConfig` (env + macOS `scutil` + Windows registry), `getVpnInterfaces` (added `"proxy"` and `"vpn"` to `BASIC_ADVANCED_NETWORK_SECTIONS`).
+- **Multi-Mount Filesystems:** Upgraded Linux (`/proc/mounts`) and macOS (`df -kP`) `getDiskInfo()` to enumerate all local `/dev/` mounts instead of only `/`.
+
+### Types, Packaging & Tests
+- Added complete TypeScript declarations in `types/index.d.ts` and `types/browser.d.ts` and exposed `"bin": { "go-seek": "./bin/go-seek.js" }` in `package.json`.
+- Added `tests/features.test.js` covering all new parsers, helpers, validation, alerts, redaction, TLS, latency, proxy/VPN, mounts, and CLI commands.
+- Updated `README.md`, `docs/USER_MANUAL.md`, and `docs/API.md` for `v1.2.0`.
+
 ## 1.1.0
 
 > **Minor Release (`black-cat`):** Minimal devDependencies (`tsup` and `vitest` removed; 135 → 3 lockfile packages), direct pure-ESM `src/` exports, and full migration to Node.js built-in `node --test`.

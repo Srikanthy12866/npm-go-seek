@@ -1,3 +1,7 @@
+import { redactSnapshot } from "../core/redact.js";
+
+export { redactSnapshot };
+
 /**
  * Browser adapter. Browser APIs expose only privacy-preserving, limited hints;
  * they cannot provide unrestricted motherboard, BIOS, USB, PCI or disk inventory.
@@ -19,11 +23,12 @@ export function createBrowserGoSeek() {
     };
   }
 
-  async function getSnapshot() {
+  /** @param {{ redact?: boolean | import("../core/redact.js").RedactOptions }} [options] */
+  async function getSnapshot(options = {}) {
     const nav = /** @type {(Navigator & { userAgentData?: { platform?: string }, deviceMemory?: number }) | undefined} */ (
       globalThis.navigator
     );
-    return {
+    const snapshot = {
       system: {
         available: true,
         data: {
@@ -44,6 +49,10 @@ export function createBrowserGoSeek() {
         collectedAt: new Date().toISOString()
       }
     };
+    if (options?.redact) {
+      return redactSnapshot(snapshot, typeof options.redact === "object" ? options.redact : undefined);
+    }
+    return snapshot;
   }
 
   async function getSystemInfo() {
@@ -71,6 +80,7 @@ export function createBrowserGoSeek() {
     getSystemInfo,
     getCpuInfo,
     getMetrics,
+    redactSnapshot,
     dispose
   };
 }

@@ -1,11 +1,14 @@
 import { readdir, statfs } from "node:fs/promises";
 import { join } from "node:path";
 import {
+  enrichDiskIOWithRates,
+  enrichNetworkStatsWithRates,
   getCpuFromOs,
   getMemoryFromOs,
   getNetworkInterfacesFromOs,
   getSystemFromOs,
   parseKeyValues,
+  parsePsProcesses,
   readText,
   runCommand
 } from "./helpers.js";
@@ -203,6 +206,69 @@ export async function getGpuInfo() {
   return { controllers, displays: [] };
 }
 
+const VIRTUAL_FS_TYPES = new Set([
+  "proc",
+  "sysfs",
+  "devtmpfs",
+  "devpts",
+  "tmpfs",
+  "securityfs",
+  "cgroup",
+  "cgroup2",
+  "pstore",
+  "bpf",
+  "debugfs",
+  "tracefs",
+  "fusectl",
+  "configfs",
+  "ramfs",
+  "hugetlbfs",
+  "mqueue",
+  "autofs",
+  "nsfs",
+  "overlay",
+  "squashfs",
+  "efivarfs",
+  "binfmt_misc",
+  "rpc_pipefs"
+]);
+
+/**
+ * Parse Linux `/proc/mounts` into deduplicated local filesystem mount entries.
+ * @param {string} text
+ * @returns {Array<{ fs: string, mount: string, type: string, rw: boolean }>}
+ */
+export function parseLinuxMounts(text) {
+  /** @type {Array<{ fs: string, mount: string, type: string, rw: boolean }>} */
+  const mounts = [];
+  const seen = new Set();
+
+  for (const rawLine of text.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith("#")) continue;
+    const cols = line.split(/\s+/);
+    if (cols.length < 4) continue;
+    const fs = cols[0];
+    const mount = cols[1].replace(/\\040/g, " ");
+    const type = cols[2];
+    const opts = cols[3];
+
+    if (VIRTUAL_FS_TYPES.has(type)) continue;
+    if (!fs.startsWith("/dev/")) continue;
+    if (seen.has(mount)) continue;
+    seen.add(mount);
+
+    mounts.push({
+      fs,
+      mount,
+      type,
+      rw: opts.split(",").includes("rw")
+    });
+  }
+
+  return mounts;
+}
+
 export async function getDiskInfo() {
   /** @type {Array<Record<string, unknown>>} */
   let layout = [];
@@ -239,23 +305,31 @@ export async function getDiskInfo() {
 
   /** @type {Array<Record<string, unknown>>} */
   const filesystems = [];
-  try {
-    const stats = await statfs("/");
-    const size = stats.blocks * stats.bsize;
-    const available = stats.bavail * stats.bsize;
-    const used = Math.max(0, size - stats.bfree * stats.bsize);
-    filesystems.push({
-      fs: "/",
-      mount: "/",
-      type: "",
-      size,
-      used,
-      available,
-      use: size > 0 ? Number(((used / size) * 100).toFixed(2)) : 0,
-      rw: true
-    });
-  } catch {
-    // ignore
+  const rawMounts = await readText("/proc/mounts");
+  const mountEntries = rawMounts ? parseLinuxMounts(rawMounts) : [];
+  const targets = mountEntries.length > 0
+    ? mountEntries
+    : [{ fs: "/", mount: "/", type: "", rw: true }];
+
+  for (const entry of targets) {
+    try {
+      const stats = await statfs(entry.mount);
+      const size = stats.blocks * stats.bsize;
+      const available = stats.bavail * stats.bsize;
+      const used = Math.max(0, size - stats.bfree * stats.bsize);
+      filesystems.push({
+        fs: entry.fs,
+        mount: entry.mount,
+        type: entry.type,
+        size,
+        used,
+        available,
+        use: size > 0 ? Number(((used / size) * 100).toFixed(2)) : 0,
+        rw: entry.rw
+      });
+    } catch {
+      // Skip inaccessible mount
+    }
   }
 
   return { layout, filesystems };
@@ -350,7 +424,7 @@ export async function getDiskIO() {
     rIO += Number(parts[3] ?? 0);
     wIO += Number(parts[7] ?? 0);
   }
-  return { rIO, wIO, tIO: rIO + wIO };
+  return enrichDiskIOWithRates({ rIO, wIO, tIO: rIO + wIO });
 }
 
 export async function getNetworkStats() {
@@ -369,5 +443,124 @@ export async function getNetworkStats() {
       tx_bytes: Number(cols[8] ?? 0)
     });
   }
-  return stats;
+  return enrichNetworkStatsWithRates(stats);
+}
+
+/**
+ * Parse Linux `/sys/class/power_supply/*` entries into a normalized battery info object.
+ * @param {Array<Record<string, string | null>>} entries
+ */
+export function parseLinuxBatteryEntries(entries) {
+  let acConnected = null;
+  const batteries = [];
+
+  for (const entry of entries) {
+    const type = (entry.type ?? "").trim().toLowerCase();
+    if (type === "mains" || type === "usb") {
+      if (entry.online !== null && entry.online !== undefined && entry.online.trim() !== "") {
+        acConnected = entry.online.trim() === "1" || acConnected === true;
+      }
+      continue;
+    }
+    if (type !== "battery") continue;
+
+    const status = (entry.status ?? "").trim();
+    const parseNum = (/** @type {string | null | undefined} */ raw) => {
+      const trimmed = raw?.trim();
+      const n = trimmed ? Number(trimmed) : NaN;
+      return Number.isFinite(n) ? n : null;
+    };
+
+    const capacity = parseNum(entry.capacity);
+    const cycleCount = parseNum(entry.cycle_count);
+    const maxCap = parseNum(entry.energy_full) ?? parseNum(entry.charge_full);
+    const designCap = parseNum(entry.energy_full_design) ?? parseNum(entry.charge_full_design);
+    const currentCap = parseNum(entry.energy_now) ?? parseNum(entry.charge_now);
+    const voltage = parseNum(entry.voltage_now);
+    const healthPercent = maxCap !== null && designCap !== null && designCap > 0
+      ? Number(((maxCap / designCap) * 100).toFixed(2))
+      : null;
+
+    batteries.push({
+      name: (entry.name ?? "").trim(),
+      status: status || "unknown",
+      isCharging: status.toLowerCase() === "charging",
+      percent: capacity,
+      cycleCount,
+      maxCapacity: maxCap,
+      designCapacity: designCap,
+      currentCapacity: currentCap,
+      healthPercent,
+      voltage: voltage !== null ? Number((voltage / 1_000_000).toFixed(3)) : null,
+      manufacturer: (entry.manufacturer ?? "").trim() || null,
+      model: (entry.model_name ?? "").trim() || null
+    });
+  }
+
+  const primary = batteries[0];
+  if (!primary) {
+    return {
+      hasBattery: false,
+      isCharging: false,
+      acConnected,
+      percent: null,
+      status: "no-battery",
+      cycleCount: null,
+      healthPercent: null,
+      batteries: []
+    };
+  }
+
+  return {
+    hasBattery: true,
+    isCharging: primary.isCharging,
+    acConnected,
+    percent: primary.percent,
+    status: primary.status,
+    cycleCount: primary.cycleCount,
+    healthPercent: primary.healthPercent,
+    batteries
+  };
+}
+
+export async function getBatteryInfo() {
+  const base = "/sys/class/power_supply";
+  const names = await readdir(base).catch(() => []);
+  /** @type {Array<Record<string, string | null>>} */
+  const entries = [];
+
+  const fields = [
+    "type",
+    "online",
+    "status",
+    "capacity",
+    "cycle_count",
+    "energy_full",
+    "energy_full_design",
+    "energy_now",
+    "charge_full",
+    "charge_full_design",
+    "charge_now",
+    "voltage_now",
+    "manufacturer",
+    "model_name"
+  ];
+
+  for (const name of names) {
+    const dir = join(base, name);
+    const values = await Promise.all(fields.map((f) => readText(join(dir, f))));
+    /** @type {Record<string, string | null>} */
+    const record = { name };
+    fields.forEach((f, idx) => {
+      record[f] = values[idx];
+    });
+    entries.push(record);
+  }
+
+  return parseLinuxBatteryEntries(entries);
+}
+
+export async function getProcesses() {
+  const out = await runCommand("ps", ["-eo", "pid=,ppid=,pcpu=,pmem=,rss=,stat=,user=,comm="]);
+  return parsePsProcesses(out);
 }

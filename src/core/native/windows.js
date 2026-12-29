@@ -1,4 +1,5 @@
 import {
+  enrichNetworkStatsWithRates,
   getCpuFromOs,
   getMemoryFromOs,
   getNetworkInterfacesFromOs,
@@ -287,9 +288,108 @@ export async function getNetworkStats() {
       )
     )
   );
-  return raw.map((item) => ({
+  return enrichNetworkStatsWithRates(raw.map((item) => ({
     iface: String(item.Name ?? ""),
     rx_bytes: Number(item.ReceivedBytes ?? 0),
     tx_bytes: Number(item.SentBytes ?? 0)
+  })));
+}
+
+/**
+ * Parse Windows `Win32_Battery` JSON payload into a normalized battery info object.
+ * @param {unknown} raw
+ */
+export function parseWindowsBattery(raw) {
+  const list = toArray(/** @type {Record<string, unknown> | Record<string, unknown>[] | null} */ (raw));
+  if (list.length === 0) {
+    return {
+      hasBattery: false,
+      isCharging: false,
+      acConnected: true,
+      percent: null,
+      status: "no-battery",
+      cycleCount: null,
+      healthPercent: null,
+      batteries: []
+    };
+  }
+
+  // Win32_Battery.BatteryStatus codes: 2, 6, 7, 8, 9 indicate AC connected; 6-9 indicate charging.
+  const chargingCodes = new Set([6, 7, 8, 9]);
+  const acCodes = new Set([2, 6, 7, 8, 9]);
+
+  const batteries = list.map((item, idx) => {
+    const code = Number(item.BatteryStatus ?? 0);
+    const isCharging = chargingCodes.has(code);
+    const percent = item.EstimatedChargeRemaining !== undefined && item.EstimatedChargeRemaining !== null
+      ? Number(item.EstimatedChargeRemaining)
+      : null;
+    const status = isCharging ? "charging" : (code === 2 ? "ac" : (code === 1 ? "discharging" : "unknown"));
+    return {
+      name: String(item.Name ?? `Battery ${idx + 1}`),
+      status,
+      isCharging,
+      percent: percent !== null && Number.isFinite(percent) ? percent : null,
+      cycleCount: null,
+      maxCapacity: item.FullChargeCapacity !== undefined && item.FullChargeCapacity !== null
+        ? Number(item.FullChargeCapacity)
+        : null,
+      designCapacity: item.DesignCapacity !== undefined && item.DesignCapacity !== null
+        ? Number(item.DesignCapacity)
+        : null,
+      currentCapacity: null,
+      healthPercent: null,
+      voltage: item.DesignVoltage !== undefined && item.DesignVoltage !== null
+        ? Number((Number(item.DesignVoltage) / 1000).toFixed(3))
+        : null,
+      manufacturer: null,
+      model: null
+    };
+  });
+
+  const primary = batteries[0];
+  const acConnected = list.some((item) => acCodes.has(Number(item.BatteryStatus ?? 0)));
+
+  return {
+    hasBattery: true,
+    isCharging: primary.isCharging,
+    acConnected,
+    percent: primary.percent,
+    status: primary.status,
+    cycleCount: null,
+    healthPercent: null,
+    batteries
+  };
+}
+
+export async function getBatteryInfo() {
+  const raw = await runPowerShellJson(
+    "Get-CimInstance -ClassName Win32_Battery -ErrorAction SilentlyContinue | Select-Object Name, BatteryStatus, EstimatedChargeRemaining, DesignCapacity, FullChargeCapacity, DesignVoltage"
+  );
+  return parseWindowsBattery(raw);
+}
+
+/**
+ * Parse Windows `Get-Process` JSON payload into normalized process records.
+ * @param {unknown} raw
+ */
+export function parseWindowsProcesses(raw) {
+  const list = toArray(/** @type {Record<string, unknown> | Record<string, unknown>[] | null} */ (raw));
+  return list.map((item) => ({
+    pid: Number(item.Id ?? 0),
+    ppid: 0,
+    cpuPercent: Number(item.CPU ?? 0),
+    memPercent: 0,
+    memoryBytes: Number(item.WorkingSet64 ?? 0),
+    state: "running",
+    user: "",
+    name: String(item.ProcessName ?? "")
   }));
+}
+
+export async function getProcesses() {
+  const raw = await runPowerShellJson(
+    "Get-Process -ErrorAction SilentlyContinue | Select-Object Id, ProcessName, CPU, WorkingSet64"
+  );
+  return parseWindowsProcesses(raw);
 }

@@ -1,7 +1,19 @@
 import { EventEmitter } from "node:events";
 
+export interface RedactOptions {
+  replacement?: string;
+  hash?: boolean;
+  fields?: readonly string[];
+  redactIps?: boolean;
+  redactMacs?: boolean;
+  redactSerials?: boolean;
+  redactHostnames?: boolean;
+  redactUsers?: boolean;
+}
+
 export interface GoSeekOptions {
   sections?: string[];
+  redact?: boolean | RedactOptions;
 }
 
 export interface ElevatedSnapshotOptions {
@@ -13,8 +25,153 @@ export interface ElevatedSnapshotOptions {
   forceRefresh?: boolean;
 }
 
+export interface MonitorThresholds {
+  cpu?: number;
+  memory?: number;
+  temperature?: number;
+}
+
 export interface MonitoringOptions {
   interval?: number;
+  thresholds?: MonitorThresholds;
+  alertCooldownMs?: number;
+}
+
+export interface MonitorAlert {
+  metric: "cpu" | "memory" | "temperature";
+  value: number;
+  threshold: number;
+  timestamp: string;
+}
+
+export interface BatteryDevice {
+  name: string;
+  status: string;
+  isCharging: boolean;
+  percent: number | null;
+  cycleCount: number | null;
+  maxCapacity: number | null;
+  designCapacity: number | null;
+  currentCapacity: number | null;
+  healthPercent: number | null;
+  voltage: number | null;
+  manufacturer: string | null;
+  model: string | null;
+}
+
+export interface BatteryInfo {
+  hasBattery: boolean;
+  isCharging: boolean;
+  acConnected: boolean | null;
+  percent: number | null;
+  status: string;
+  cycleCount: number | null;
+  healthPercent: number | null;
+  batteries: BatteryDevice[];
+}
+
+export interface EnvironmentInfo {
+  isContainer: boolean;
+  containerRuntime: "docker" | "kubernetes" | "podman" | "lxc" | "containerd" | null;
+  isWsl: boolean;
+  wslVersion: 1 | 2 | null;
+  isVm: boolean;
+  hypervisor: "vmware" | "virtualbox" | "kvm" | "qemu" | "hyper-v" | "xen" | "aws" | "gcp" | "azure" | "parallels" | null;
+  isCi: boolean;
+  ciProvider: string | null;
+  runtime: "node" | "electron";
+  nodeVersion: string | null;
+  platform: NodeJS.Platform;
+  arch: string;
+  isElevated: boolean | null;
+  shell: string | null;
+  timezone: string | null;
+  locale: string | null;
+  user: string | null;
+}
+
+export interface ProcessEntry {
+  pid: number;
+  ppid: number;
+  cpuPercent: number;
+  memPercent: number;
+  memoryBytes: number;
+  state: string;
+  user: string;
+  name: string;
+}
+
+export interface TopProcessesOptions {
+  sortBy?: "cpu" | "memory";
+  limit?: number;
+}
+
+export interface TlsCertificateOptions {
+  host: string;
+  port?: number;
+  servername?: string;
+  timeout?: number;
+  rejectUnauthorized?: boolean;
+}
+
+export interface TlsCertificateResult {
+  host: string;
+  port: number;
+  subject: Record<string, unknown>;
+  issuer: Record<string, unknown>;
+  subjectAltNames: string[];
+  validFrom: string | null;
+  validTo: string | null;
+  daysRemaining: number | null;
+  expired: boolean | null;
+  authorized: boolean;
+  authorizationError: string | null;
+  protocol: string | null;
+  cipher: string | null;
+  fingerprint256: string | null;
+  serialNumber: string | null;
+}
+
+export interface TcpLatencyOptions {
+  host: string;
+  port: number;
+  count?: number;
+  timeout?: number;
+  intervalMs?: number;
+}
+
+export interface TcpLatencyResult {
+  host: string;
+  port: number;
+  count: number;
+  succeeded: number;
+  failed: number;
+  lossPercent: number;
+  minMs: number | null;
+  maxMs: number | null;
+  avgMs: number | null;
+  jitterMs: number | null;
+  samples: TcpConnectivityResult[];
+}
+
+export interface ProxyConfig {
+  enabled: boolean;
+  httpProxy: string | null;
+  httpsProxy: string | null;
+  socksProxy: string | null;
+  noProxy: string | null;
+  source: string;
+}
+
+export interface VpnInterface {
+  name: string;
+  addresses: string[];
+  type: string;
+}
+
+export interface VpnInfo {
+  active: boolean;
+  interfaces: VpnInterface[];
 }
 
 export interface IpAddressEntry {
@@ -181,6 +338,8 @@ export interface AdvancedNetworkInfoResult {
   stats?: SectionResult;
   connections?: SectionResult;
   listeningPorts?: SectionResult;
+  proxy?: SectionResult<ProxyConfig>;
+  vpn?: SectionResult<VpnInfo>;
   firewall?: SectionResult;
   metadata: {
     mode: "basic" | "advanced";
@@ -209,6 +368,9 @@ export interface GoSeekSnapshot {
   usb?: SectionResult;
   pci?: SectionResult;
   software?: SectionResult;
+  battery?: SectionResult<BatteryInfo>;
+  environment?: SectionResult<EnvironmentInfo>;
+  processes?: SectionResult<ProcessEntry[]>;
   thermal?: SectionResult;
   metadata?: {
     collectedAt: string;
@@ -246,6 +408,11 @@ export interface GoSeek {
   getUsbDevices(): Promise<unknown>;
   getPciDevices(): Promise<unknown>;
   getInstalledSoftware(): Promise<unknown>;
+  getBatteryInfo(): Promise<BatteryInfo>;
+  getEnvironmentInfo(): Promise<EnvironmentInfo>;
+  getProcesses(): Promise<ProcessEntry[]>;
+  getTopProcesses(options?: TopProcessesOptions): Promise<ProcessEntry[]>;
+  redactSnapshot<T>(value: T, options?: RedactOptions): T;
   getBasicNetworkInfo(): BasicNetworkInfo;
   getIpAddresses(options?: IpAddressOptions): IpAddressResult;
   lookupDns(hostname: string, options?: DnsLookupOptions): Promise<DnsLookupResult>;
@@ -256,6 +423,8 @@ export interface GoSeek {
   checkPortAccessibility(host: string, port: number, options?: { timeout?: number }): Promise<PortAccessibilityResult>;
   checkHttpConnectivity(options: HttpConnectivityOptions): Promise<HttpConnectivityResult>;
   checkHttpsConnectivity(options: HttpConnectivityOptions): Promise<HttpConnectivityResult>;
+  measureTcpLatency(options: TcpLatencyOptions): Promise<TcpLatencyResult>;
+  getTlsCertificate(options: TlsCertificateOptions): Promise<TlsCertificateResult>;
   getPublicIp(options?: PublicIpOptions): Promise<PublicIpResult>;
   getPublicNetworkInfo(options?: PublicNetworkInfoOptions): Promise<PublicNetworkInfoResult>;
   getDefaultGateway(): Promise<Record<string, unknown>>;
@@ -267,6 +436,8 @@ export interface GoSeek {
   getActiveConnections(): Promise<Array<Record<string, unknown>>>;
   getListeningPorts(): Promise<Array<Record<string, unknown>>>;
   getFirewallRules(): Promise<Record<string, unknown>>;
+  getProxyConfig(): Promise<ProxyConfig>;
+  getVpnInterfaces(): Promise<VpnInfo>;
   getAdvancedNetworkInfo(options?: AdvancedNetworkOptions): Promise<AdvancedNetworkInfoResult>;
   getSnapshot(options?: GoSeekOptions): Promise<GoSeekSnapshot>;
   getElevatedSnapshot(options?: ElevatedSnapshotOptions): Promise<GoSeekSnapshot>;
@@ -308,6 +479,11 @@ export declare function createGoSeekError(message: string, options?: GoSeekError
 export declare function isGoSeekError(value: unknown): value is GoSeekError;
 
 export function createGoSeek(): GoSeek;
+export function redactSnapshot<T>(value: T, options?: RedactOptions): T;
+export function getBatteryInfo(): Promise<BatteryInfo>;
+export function getEnvironmentInfo(): Promise<EnvironmentInfo>;
+export function getProcesses(): Promise<ProcessEntry[]>;
+export function getTopProcesses(options?: TopProcessesOptions): Promise<ProcessEntry[]>;
 
 export const DNS_RECORD_TYPES: readonly string[];
 export const BASIC_ADVANCED_NETWORK_SECTIONS: readonly string[];
@@ -323,6 +499,8 @@ export function checkTcpConnectivity(options: TcpConnectivityOptions): Promise<T
 export function checkPortAccessibility(host: string, port: number, options?: { timeout?: number }): Promise<PortAccessibilityResult>;
 export function checkHttpConnectivity(options: HttpConnectivityOptions): Promise<HttpConnectivityResult>;
 export function checkHttpsConnectivity(options: HttpConnectivityOptions): Promise<HttpConnectivityResult>;
+export function measureTcpLatency(options: TcpLatencyOptions): Promise<TcpLatencyResult>;
+export function getTlsCertificate(options: TlsCertificateOptions): Promise<TlsCertificateResult>;
 export function getPublicIp(options?: PublicIpOptions): Promise<PublicIpResult>;
 export function getPublicNetworkInfo(options?: PublicNetworkInfoOptions): Promise<PublicNetworkInfoResult>;
 export function getDefaultGateway(): Promise<Record<string, unknown>>;
@@ -334,4 +512,6 @@ export function getNetworkAdapters(): Promise<Array<Record<string, unknown>>>;
 export function getActiveConnections(): Promise<Array<Record<string, unknown>>>;
 export function getListeningPorts(): Promise<Array<Record<string, unknown>>>;
 export function getFirewallRules(): Promise<Record<string, unknown>>;
+export function getProxyConfig(): Promise<ProxyConfig>;
+export function getVpnInterfaces(): Promise<VpnInfo>;
 export function getAdvancedNetworkInfo(options?: AdvancedNetworkOptions): Promise<AdvancedNetworkInfoResult>;

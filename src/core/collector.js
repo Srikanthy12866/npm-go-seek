@@ -1,4 +1,6 @@
-import { asErrorInfo } from "./errors.js";
+import { asErrorInfo, createGoSeekError } from "./errors.js";
+import { getEnvironmentInfo } from "./environment.js";
+import { redactSnapshot } from "./redact.js";
 import {
   getCpuLoadFromOs,
   getCpuSpeedFromOs,
@@ -40,11 +42,40 @@ const collectors = {
 
 /** @type {Record<string, () => Promise<unknown>>} */
 const optionalCollectors = {
-  software: () => deps.native.getInstalledSoftware()
+  software: () => deps.native.getInstalledSoftware(),
+  battery: () => deps.native.getBatteryInfo(),
+  environment: () => getEnvironmentInfo(),
+  processes: () => deps.native.getProcesses()
 };
 
 export const AVAILABLE_SECTIONS = Object.freeze(Object.keys(collectors));
 export const OPTIONAL_SECTIONS = Object.freeze(Object.keys(optionalCollectors));
+
+/**
+ * Return top resource-consuming processes sorted by CPU or memory usage.
+ * @param {{ sortBy?: "cpu" | "memory", limit?: number }} [options]
+ */
+export async function getTopProcesses(options = {}) {
+  const { sortBy = "cpu", limit = 10 } = options;
+  if (sortBy !== "cpu" && sortBy !== "memory") {
+    throw createGoSeekError('Expected sortBy to be "cpu" or "memory".', {
+      code: "INVALID_INPUT"
+    });
+  }
+  if (typeof limit !== "number" || !Number.isInteger(limit) || limit < 1) {
+    throw createGoSeekError("Expected limit to be a positive integer.", {
+      code: "INVALID_INPUT"
+    });
+  }
+
+  const list = await deps.native.getProcesses();
+  const sorted = [...list].sort((a, b) =>
+    sortBy === "memory"
+      ? (b.memoryBytes - a.memoryBytes) || (b.memPercent - a.memPercent)
+      : (b.cpuPercent - a.cpuPercent) || (b.memoryBytes - a.memoryBytes)
+  );
+  return sorted.slice(0, limit);
+}
 
 /** @param {string} name */
 export async function collectSection(name) {
@@ -53,8 +84,8 @@ export async function collectSection(name) {
   return collector();
 }
 
-/** @param {{ sections?: readonly string[] }} [options] */
-export async function collectSnapshot({ sections = AVAILABLE_SECTIONS } = {}) {
+/** @param {{ sections?: readonly string[], redact?: boolean | import("./redact.js").RedactOptions }} [options] */
+export async function collectSnapshot({ sections = AVAILABLE_SECTIONS, redact = false } = {}) {
   const selected = [...new Set(sections)];
   const results = await Promise.allSettled(selected.map(collectSection));
   /** @type {Record<string, unknown>} */
@@ -67,7 +98,7 @@ export async function collectSnapshot({ sections = AVAILABLE_SECTIONS } = {}) {
       : asErrorInfo(result.reason);
   });
 
-  return {
+  const payload = {
     ...snapshot,
     metadata: {
       collectedAt: new Date().toISOString(),
@@ -76,6 +107,11 @@ export async function collectSnapshot({ sections = AVAILABLE_SECTIONS } = {}) {
       architecture: process.arch
     }
   };
+
+  if (redact) {
+    return redactSnapshot(payload, typeof redact === "object" ? redact : undefined);
+  }
+  return payload;
 }
 
 export async function collectMetrics() {
