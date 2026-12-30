@@ -1,23 +1,7 @@
+import dns from "node:dns/promises";
 import { createServer } from "node:net";
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-
-const dnsMock = vi.hoisted(() => ({
-  lookup: vi.fn(),
-  resolve4: vi.fn(),
-  resolve6: vi.fn(),
-  resolveMx: vi.fn(),
-  resolveTxt: vi.fn(),
-  resolveNs: vi.fn(),
-  resolveCname: vi.fn(),
-  resolveSoa: vi.fn(),
-  resolveSrv: vi.fn(),
-  reverse: vi.fn(),
-  getServers: vi.fn(() => ["8.8.8.8", "1.1.1.1"])
-}));
-
-vi.mock("node:dns/promises", () => ({
-  default: dnsMock
-}));
+import { describe, it, beforeEach, afterEach, mock } from "node:test";
+import assert from "node:assert/strict";
 
 import {
   createGoSeek,
@@ -56,177 +40,182 @@ import {
 
 import { logResult } from "./logHelper.js";
 
+const originalFetch = globalThis.fetch;
+
 describe("Network Information — Sections 1 & 2 (Basic & IPv4/IPv6)", () => {
   it("returns basic system and network interface metadata", () => {
     const info = getBasicNetworkInfo();
     logResult("getBasicNetworkInfo", info);
-    expect(typeof info.hostname).toBe("string");
-    expect(info.os.platform).toBe(process.platform);
-    expect(info.arch).toBe(process.arch);
-    expect(Array.isArray(info.interfaces)).toBe(true);
+    assert.equal(typeof info.hostname, "string");
+    assert.equal(info.os.platform, process.platform);
+    assert.equal(info.arch, process.arch);
+    assert.ok(Array.isArray(info.interfaces));
     if (info.interfaces.length > 0) {
       const first = info.interfaces[0];
-      expect(typeof first.name).toBe("string");
-      expect(typeof first.mac).toBe("string");
-      expect(Array.isArray(first.ipv4)).toBe(true);
-      expect(Array.isArray(first.ipv6)).toBe(true);
+      assert.equal(typeof first.name, "string");
+      assert.equal(typeof first.mac, "string");
+      assert.ok(Array.isArray(first.ipv4));
+      assert.ok(Array.isArray(first.ipv6));
     }
   });
 
   it("returns detailed IPv4 and IPv6 records and supports filtering & validation", () => {
     const all = getIpAddresses();
     logResult("getIpAddresses", all);
-    expect(Array.isArray(all.ipv4)).toBe(true);
-    expect(Array.isArray(all.ipv6)).toBe(true);
-    expect(all.all.length).toBe(all.ipv4.length + all.ipv6.length);
+    assert.ok(Array.isArray(all.ipv4));
+    assert.ok(Array.isArray(all.ipv6));
+    assert.equal(all.all.length, all.ipv4.length + all.ipv6.length);
 
     for (const entry of all.all) {
-      expect(typeof entry.interface).toBe("string");
-      expect(typeof entry.mac).toBe("string");
-      expect(typeof entry.address).toBe("string");
-      expect(["IPv4", "IPv6"]).toContain(entry.family);
-      expect(typeof entry.netmask).toBe("string");
-      expect(typeof entry.internal).toBe("boolean");
-      expect(entry.scopeid === null || typeof entry.scopeid === "number").toBe(true);
+      assert.equal(typeof entry.interface, "string");
+      assert.equal(typeof entry.mac, "string");
+      assert.equal(typeof entry.address, "string");
+      assert.ok(["IPv4", "IPv6"].includes(entry.family));
+      assert.equal(typeof entry.netmask, "string");
+      assert.equal(typeof entry.internal, "boolean");
+      assert.ok(entry.scopeid === null || typeof entry.scopeid === "number");
     }
 
     const v4Only = getIpAddresses({ family: "IPv4" });
-    expect(v4Only.ipv6).toEqual([]);
+    assert.deepEqual(v4Only.ipv6, []);
 
     const externalOnly = getIpAddresses({ includeInternal: false });
-    expect(externalOnly.all.every((e) => !e.internal)).toBe(true);
+    assert.ok(externalOnly.all.every((e) => !e.internal));
 
-    expect(() => getIpAddresses({ family: /** @type {any} */ ("IPv5") })).toThrow(GoSeekError);
-    expect(() => getIpAddresses({ interfaceName: "   " })).toThrow(GoSeekError);
+    assert.throws(() => getIpAddresses({ family: /** @type {any} */ ("IPv5") }), GoSeekError);
+    assert.throws(() => getIpAddresses({ interfaceName: "   " }), GoSeekError);
   });
 });
 
 describe("Network Information — Section 3 (DNS)", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
-    dnsMock.lookup.mockResolvedValue([
+    mock.method(dns, "lookup", async () => [
       { address: "93.184.216.34", family: 4 },
       { address: "2606:2800:220:1:248:1893:25c8:1946", family: 6 }
     ]);
-    dnsMock.resolve4.mockResolvedValue(["93.184.216.34"]);
-    dnsMock.resolve6.mockResolvedValue(["2606:2800:220:1:248:1893:25c8:1946"]);
-    dnsMock.resolveMx.mockResolvedValue([{ exchange: "mail.example.com", priority: 10 }]);
-    dnsMock.resolveTxt.mockResolvedValue([["v=spf1 -all"]]);
-    dnsMock.resolveNs.mockResolvedValue(["a.iana-servers.net"]);
-    dnsMock.resolveCname.mockRejectedValue(new Error("ENODATA"));
-    dnsMock.resolveSoa.mockResolvedValue({ nsname: "ns.icann.org", serial: 2024010101 });
-    dnsMock.resolveSrv.mockRejectedValue(new Error("ENODATA"));
-    dnsMock.reverse.mockResolvedValue(["dns.google"]);
-    dnsMock.getServers.mockReturnValue(["8.8.8.8", "1.1.1.1"]);
+    mock.method(dns, "resolve4", async () => ["93.184.216.34"]);
+    mock.method(dns, "resolve6", async () => ["2606:2800:220:1:248:1893:25c8:1946"]);
+    mock.method(dns, "resolveMx", async () => [{ exchange: "mail.example.com", priority: 10 }]);
+    mock.method(dns, "resolveTxt", async () => [["v=spf1 -all"]]);
+    mock.method(dns, "resolveNs", async () => ["a.iana-servers.net"]);
+    mock.method(dns, "resolveCname", async () => { throw new Error("ENODATA"); });
+    mock.method(dns, "resolveSoa", async () => ({ nsname: "ns.icann.org", serial: 2024010101 }));
+    mock.method(dns, "resolveSrv", async () => { throw new Error("ENODATA"); });
+    mock.method(dns, "reverse", async () => ["dns.google"]);
+    mock.method(dns, "getServers", () => ["8.8.8.8", "1.1.1.1"]);
+  });
+
+  afterEach(() => {
+    mock.restoreAll();
   });
 
   it("performs DNS lookup, full record resolution with failure isolation, reverse DNS, and DNS servers", async () => {
-    expect(DNS_RECORD_TYPES).toEqual(["A", "AAAA", "MX", "TXT", "NS", "CNAME", "SOA", "SRV"]);
+    assert.deepEqual(DNS_RECORD_TYPES, ["A", "AAAA", "MX", "TXT", "NS", "CNAME", "SOA", "SRV"]);
 
     const lookedUp = await lookupDns("example.com");
     logResult("lookupDns", lookedUp);
-    expect(lookedUp.hostname).toBe("example.com");
-    expect(lookedUp.addresses).toHaveLength(2);
-    expect(lookedUp.addresses[0]).toEqual({ address: "93.184.216.34", family: "IPv4" });
-    expect(lookedUp.addresses[1].family).toBe("IPv6");
+    assert.equal(lookedUp.hostname, "example.com");
+    assert.equal(lookedUp.addresses.length, 2);
+    assert.deepEqual(lookedUp.addresses[0], { address: "93.184.216.34", family: "IPv4" });
+    assert.equal(lookedUp.addresses[1].family, "IPv6");
 
     const records = await getDnsRecords("example.com");
     logResult("getDnsRecords", records);
-    expect(records.records.A).toEqual({ available: true, data: ["93.184.216.34"] });
-    expect(records.records.AAAA.available).toBe(true);
-    expect(records.records.MX.available).toBe(true);
-    expect(records.records.TXT.available).toBe(true);
-    expect(records.records.NS.available).toBe(true);
-    expect(records.records.SOA.available).toBe(true);
-    expect(records.records.CNAME).toEqual({ available: false, error: "ENODATA" });
-    expect(records.records.SRV).toEqual({ available: false, error: "ENODATA" });
+    assert.deepEqual(records.records.A, { available: true, data: ["93.184.216.34"] });
+    assert.equal(records.records.AAAA.available, true);
+    assert.equal(records.records.MX.available, true);
+    assert.equal(records.records.TXT.available, true);
+    assert.equal(records.records.NS.available, true);
+    assert.equal(records.records.SOA.available, true);
+    assert.deepEqual(records.records.CNAME, { available: false, error: "ENODATA" });
+    assert.deepEqual(records.records.SRV, { available: false, error: "ENODATA" });
 
     const reversed = await reverseDnsLookup("8.8.8.8");
     logResult("reverseDnsLookup", reversed);
-    expect(reversed).toEqual({ ip: "8.8.8.8", family: "IPv4", hostnames: ["dns.google"] });
+    assert.deepEqual(reversed, { ip: "8.8.8.8", family: "IPv4", hostnames: ["dns.google"] });
 
     const servers = getDnsServers();
     logResult("getDnsServers", servers);
-    expect(servers).toEqual(["8.8.8.8", "1.1.1.1"]);
+    assert.deepEqual(servers, ["8.8.8.8", "1.1.1.1"]);
   });
 
   it("validates DNS inputs and rejects invalid hostnames, IPs, and record types", async () => {
-    await expect(lookupDns("")).rejects.toMatchObject({ code: "INVALID_INPUT" });
-    await expect(lookupDns("example.com", { family: /** @type {any} */ (5) })).rejects.toMatchObject({
-      code: "INVALID_INPUT"
-    });
-    await expect(getDnsRecords("example.com", { types: ["BOGUS"] })).rejects.toMatchObject({
-      code: "INVALID_INPUT"
-    });
-    await expect(getDnsRecords("example.com", { types: /** @type {any} */ ("A") })).rejects.toMatchObject({
-      code: "INVALID_INPUT"
-    });
-    await expect(reverseDnsLookup("not-an-ip")).rejects.toMatchObject({
-      code: "INVALID_INPUT"
-    });
+    await assert.rejects(() => lookupDns(""), { code: "INVALID_INPUT" });
+    await assert.rejects(
+      () => lookupDns("example.com", { family: /** @type {any} */ (5) }),
+      { code: "INVALID_INPUT" }
+    );
+    await assert.rejects(
+      () => getDnsRecords("example.com", { types: ["BOGUS"] }),
+      { code: "INVALID_INPUT" }
+    );
+    await assert.rejects(
+      () => getDnsRecords("example.com", { types: /** @type {any} */ ("A") }),
+      { code: "INVALID_INPUT" }
+    );
+    await assert.rejects(() => reverseDnsLookup("not-an-ip"), { code: "INVALID_INPUT" });
   });
 });
 
 describe("Network Information — Section 4 (Connectivity)", () => {
   afterEach(() => {
-    vi.unstubAllGlobals();
+    globalThis.fetch = originalFetch;
   });
 
   it("verifies TCP connectivity and port accessibility against a local ephemeral TCP server", async () => {
     const server = createServer((socket) => socket.end());
-    await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+    await new Promise((resolve) => server.listen(0, "127.0.0.1", () => resolve(undefined)));
     const addr = server.address();
     const port = typeof addr === "object" && addr ? addr.port : 0;
 
     try {
       const tcp = await checkTcpConnectivity({ host: "127.0.0.1", port, timeout: 2000 });
       logResult("checkTcpConnectivity", tcp);
-      expect(tcp.connected).toBe(true);
-      expect(tcp.status).toBe("reachable");
-      expect(tcp.protocol).toBe("tcp");
-      expect(typeof tcp.latencyMs).toBe("number");
+      assert.equal(tcp.connected, true);
+      assert.equal(tcp.status, "reachable");
+      assert.equal(tcp.protocol, "tcp");
+      assert.equal(typeof tcp.latencyMs, "number");
 
       const portCheck = await checkPortAccessibility("127.0.0.1", port, { timeout: 2000 });
       logResult("checkPortAccessibility (open)", portCheck);
-      expect(portCheck.accessible).toBe(true);
-      expect(portCheck.status).toBe("reachable");
+      assert.equal(portCheck.accessible, true);
+      assert.equal(portCheck.status, "reachable");
     } finally {
-      await new Promise((resolve) => server.close(resolve));
+      await new Promise((resolve) => server.close(() => resolve(undefined)));
     }
 
     const closed = await checkPortAccessibility("127.0.0.1", port, { timeout: 1500 });
     logResult("checkPortAccessibility (closed)", closed);
-    expect(closed.accessible).toBe(false);
-    expect(["unreachable", "timeout"]).toContain(closed.status);
+    assert.equal(closed.accessible, false);
+    assert.ok(["unreachable", "timeout"].includes(closed.status));
   });
 
   it("checks HTTP and HTTPS connectivity, cancels response body, and validates inputs", async () => {
-    const cancel = vi.fn().mockResolvedValue(undefined);
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue({ ok: true, status: 200, statusText: "OK", body: { cancel } })
+    const cancel = mock.fn(async () => undefined);
+    globalThis.fetch = /** @type {any} */ (
+      mock.fn(async () => ({ ok: true, status: 200, statusText: "OK", body: { cancel } }))
     );
 
     const http = await checkHttpConnectivity({ url: "http://example.com", method: "GET", timeout: 2000 });
     logResult("checkHttpConnectivity", http);
-    expect(http.connected).toBe(true);
-    expect(http.protocol).toBe("http");
-    expect(http.statusCode).toBe(200);
-    expect(cancel).toHaveBeenCalledTimes(1);
+    assert.equal(http.connected, true);
+    assert.equal(http.protocol, "http");
+    assert.equal(http.statusCode, 200);
+    assert.equal(cancel.mock.callCount(), 1);
 
     const https = await checkHttpsConnectivity({ url: "https://example.com", timeout: 2000 });
     logResult("checkHttpsConnectivity", https);
-    expect(https.connected).toBe(true);
-    expect(https.protocol).toBe("https");
-    expect(https.status).toBe("reachable");
+    assert.equal(https.connected, true);
+    assert.equal(https.protocol, "https");
+    assert.equal(https.status, "reachable");
 
-    await expect(checkHttpsConnectivity({ url: "http://example.com" })).rejects.toMatchObject({
+    await assert.rejects(() => checkHttpsConnectivity({ url: "http://example.com" }), {
       code: "INVALID_INPUT"
     });
-    await expect(checkTcpConnectivity({ host: "127.0.0.1", port: 70000 })).rejects.toMatchObject({
+    await assert.rejects(() => checkTcpConnectivity({ host: "127.0.0.1", port: 70000 }), {
       code: "INVALID_INPUT"
     });
-    await expect(checkTcpConnectivity({ host: "127.0.0.1", port: 80, timeout: 10 })).rejects.toMatchObject({
+    await assert.rejects(() => checkTcpConnectivity({ host: "127.0.0.1", port: 80, timeout: 10 }), {
       code: "INVALID_INPUT"
     });
   });
@@ -234,72 +223,73 @@ describe("Network Information — Section 4 (Connectivity)", () => {
   it("reports timeout status when fetch aborts with TimeoutError", async () => {
     const err = new Error("timed out");
     err.name = "TimeoutError";
-    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(err));
+    globalThis.fetch = /** @type {any} */ (mock.fn(async () => { throw err; }));
 
     const res = await checkHttpConnectivity({ url: "https://example.com", timeout: 500 });
-    expect(res.connected).toBe(false);
-    expect(res.status).toBe("timeout");
+    assert.equal(res.connected, false);
+    assert.equal(res.status, "timeout");
   });
 });
 
 describe("Network Information — Section 5 (Public Network)", () => {
   afterEach(() => {
-    vi.unstubAllGlobals();
+    globalThis.fetch = originalFetch;
   });
 
   it("fetches public IPv4, IPv6, geolocation, ISP, ASN, and country", async () => {
-    const fetchMock = vi.fn(async (url) => {
-      const target = String(url);
-      if (target.includes("api4.ipify.org")) {
-        return { ok: true, status: 200, json: async () => ({ ip: "203.0.113.10" }) };
-      }
-      if (target.includes("api6.ipify.org")) {
-        return { ok: true, status: 200, json: async () => ({ ip: "2001:db8::1" }) };
-      }
-      if (target.includes("ipwho.is")) {
-        return {
-          ok: true,
-          status: 200,
-          json: async () => ({
-            success: true,
-            ip: "203.0.113.10",
-            city: "Bengaluru",
-            region: "Karnataka",
-            country: "India",
-            country_code: "IN",
-            continent: "Asia",
-            continent_code: "AS",
-            latitude: 12.9716,
-            longitude: 77.5946,
-            timezone: { id: "Asia/Kolkata" },
-            connection: { asn: 15169, org: "Example Org", isp: "Example ISP", domain: "example.net" }
-          })
-        };
-      }
-      throw new Error(`Unexpected URL: ${target}`);
-    });
-    vi.stubGlobal("fetch", fetchMock);
+    globalThis.fetch = /** @type {any} */ (
+      mock.fn(async (url) => {
+        const target = String(url);
+        if (target.includes("api4.ipify.org")) {
+          return { ok: true, status: 200, json: async () => ({ ip: "203.0.113.10" }) };
+        }
+        if (target.includes("api6.ipify.org")) {
+          return { ok: true, status: 200, json: async () => ({ ip: "2001:db8::1" }) };
+        }
+        if (target.includes("ipwho.is")) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              success: true,
+              ip: "203.0.113.10",
+              city: "Bengaluru",
+              region: "Karnataka",
+              country: "India",
+              country_code: "IN",
+              continent: "Asia",
+              continent_code: "AS",
+              latitude: 12.9716,
+              longitude: 77.5946,
+              timezone: { id: "Asia/Kolkata" },
+              connection: { asn: 15169, org: "Example Org", isp: "Example ISP", domain: "example.net" }
+            })
+          };
+        }
+        throw new Error(`Unexpected URL: ${target}`);
+      })
+    );
 
     const ipOnly = await getPublicIp({ family: "IPv4" });
     logResult("getPublicIp", ipOnly);
-    expect(ipOnly.ipv4).toEqual({ available: true, data: "203.0.113.10" });
-    expect(ipOnly.ipv6).toBeUndefined();
+    assert.deepEqual(ipOnly.ipv4, { available: true, data: "203.0.113.10" });
+    assert.equal(ipOnly.ipv6, undefined);
 
     const info = await getPublicNetworkInfo();
     logResult("getPublicNetworkInfo", info);
-    expect(info.ipv4).toEqual({ available: true, data: "203.0.113.10" });
-    expect(info.ipv6).toEqual({ available: true, data: "2001:db8::1" });
-    expect(info.geolocation.available).toBe(true);
-    expect(info.geolocation.data?.city).toBe("Bengaluru");
-    expect(info.isp.data?.name).toBe("Example ISP");
-    expect(info.asn.data?.number).toBe(15169);
-    expect(info.country.data).toMatchObject({ name: "India", code: "IN" });
+    assert.deepEqual(info.ipv4, { available: true, data: "203.0.113.10" });
+    assert.deepEqual(info.ipv6, { available: true, data: "2001:db8::1" });
+    assert.equal(info.geolocation.available, true);
+    assert.equal(info.geolocation.data?.city, "Bengaluru");
+    assert.equal(info.isp.data?.name, "Example ISP");
+    assert.equal(info.asn.data?.number, 15169);
+    assert.equal(info.country.data?.name, "India");
+    assert.equal(info.country.data?.code, "IN");
   });
 
   it("isolates IPv6 failures while still returning IPv4 and geo", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (url) => {
+    globalThis.fetch = /** @type {any} */ (
+      mock.fn(async (url) => {
         const target = String(url);
         if (target.includes("api4")) return { ok: true, status: 200, json: async () => ({ ip: "198.51.100.5" }) };
         if (target.includes("api6")) throw new Error("No IPv6 route");
@@ -308,16 +298,15 @@ describe("Network Information — Section 5 (Public Network)", () => {
     );
 
     const info = await getPublicNetworkInfo();
-    expect(info.ipv4).toEqual({ available: true, data: "198.51.100.5" });
-    expect(info.ipv6).toEqual({ available: false, error: "No IPv6 route" });
-    expect(info.country.available).toBe(true);
-    expect(info.isp.available).toBe(false);
+    assert.deepEqual(info.ipv4, { available: true, data: "198.51.100.5" });
+    assert.deepEqual(info.ipv6, { available: false, error: "No IPv6 route" });
+    assert.equal(info.country.available, true);
+    assert.equal(info.isp.available, false);
   });
 
   it("preserves numeric ASN 0 instead of coercing to string", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (url) => {
+    globalThis.fetch = /** @type {any} */ (
+      mock.fn(async (url) => {
         const target = String(url);
         if (target.includes("api4")) return { ok: true, status: 200, json: async () => ({ ip: "198.51.100.5" }) };
         if (target.includes("api6")) throw new Error("No IPv6 route");
@@ -330,52 +319,54 @@ describe("Network Information — Section 5 (Public Network)", () => {
     );
 
     const info = await getPublicNetworkInfo();
-    expect(info.asn).toEqual({
+    assert.deepEqual(info.asn, {
       available: true,
       data: { number: 0, organization: null }
     });
-    expect(info.isp.available).toBe(false);
+    assert.equal(info.isp.available, false);
   });
 });
 
 describe("Network Information — Sections 6, 7 & 8 (Advanced Parsers, Modes, Client)", () => {
   beforeEach(() => {
-    dnsMock.getServers.mockReturnValue(["8.8.8.8", "1.1.1.1"]);
+    mock.method(dns, "getServers", () => ["8.8.8.8", "1.1.1.1"]);
+  });
+
+  afterEach(() => {
+    mock.restoreAll();
   });
 
   it("parses Linux, macOS, and Windows routes, DNS, Wi-Fi, and socket outputs", () => {
-    expect(hexToIpv4("0101A8C0")).toBe("192.168.1.1");
-    expect(hexToIpv4("00000000")).toBe("0.0.0.0");
+    assert.equal(hexToIpv4("0101A8C0"), "192.168.1.1");
+    assert.equal(hexToIpv4("00000000"), "0.0.0.0");
 
     const procRoutes = parseProcNetRoute(
       "Iface\tDestination\tGateway\tFlags\tRefCnt\tUse\tMetric\tMask\neth0\t00000000\t0101A8C0\t0003\t0\t0\t100\t00000000"
     );
-    expect(procRoutes[0]).toMatchObject({
-      interface: "eth0",
-      destination: "0.0.0.0",
-      gateway: "192.168.1.1",
-      metric: 100,
-      isDefault: true
-    });
+    assert.equal(procRoutes[0].interface, "eth0");
+    assert.equal(procRoutes[0].destination, "0.0.0.0");
+    assert.equal(procRoutes[0].gateway, "192.168.1.1");
+    assert.equal(procRoutes[0].metric, 100);
+    assert.equal(procRoutes[0].isDefault, true);
 
-    expect(parseLinuxDefaultRoute("default via 10.0.0.1 dev eth0 proto dhcp metric 100")).toEqual({
+    assert.deepEqual(parseLinuxDefaultRoute("default via 10.0.0.1 dev eth0 proto dhcp metric 100"), {
       gateway: "10.0.0.1",
       interface: "eth0",
       metric: 100
     });
 
-    expect(parseMacOsRouteGet("   route to: default\n    gateway: 192.168.0.1\n  interface: en0")).toEqual({
+    assert.deepEqual(parseMacOsRouteGet("   route to: default\n    gateway: 192.168.0.1\n  interface: en0"), {
       gateway: "192.168.0.1",
       interface: "en0",
       metric: null
     });
 
-    expect(parseResolvConf("# comment\nnameserver 1.1.1.1\nnameserver 8.8.8.8\nsearch corp.local home.lan")).toEqual({
+    assert.deepEqual(parseResolvConf("# comment\nnameserver 1.1.1.1\nnameserver 8.8.8.8\nsearch corp.local home.lan"), {
       servers: ["1.1.1.1", "8.8.8.8"],
       searchDomains: ["corp.local", "home.lan"]
     });
 
-    expect(parseNmcliWifi("no:Guest:40:54 Mbit/s:wlan0\nyes:OfficeWiFi:82:866 Mbit/s:wlan0")).toEqual({
+    assert.deepEqual(parseNmcliWifi("no:Guest:40:54 Mbit/s:wlan0\nyes:OfficeWiFi:82:866 Mbit/s:wlan0"), {
       connected: true,
       interface: "wlan0",
       ssid: "OfficeWiFi",
@@ -383,7 +374,7 @@ describe("Network Information — Sections 6, 7 & 8 (Advanced Parsers, Modes, Cl
       linkSpeedMbps: 866
     });
 
-    expect(parseNmcliWifi("yes:My\\:Home\\:WiFi:75:130 Mbit/s:wlan0")).toEqual({
+    assert.deepEqual(parseNmcliWifi("yes:My\\:Home\\:WiFi:75:130 Mbit/s:wlan0"), {
       connected: true,
       interface: "wlan0",
       ssid: "My:Home:WiFi",
@@ -391,7 +382,7 @@ describe("Network Information — Sections 6, 7 & 8 (Advanced Parsers, Modes, Cl
       linkSpeedMbps: 130
     });
 
-    expect(parseNmcliWifi("yes:Office\\\\:82:866 Mbit/s:wlan0")).toEqual({
+    assert.deepEqual(parseNmcliWifi("yes:Office\\\\:82:866 Mbit/s:wlan0"), {
       connected: true,
       interface: "wlan0",
       ssid: "Office\\",
@@ -410,25 +401,26 @@ describe("Network Information — Sections 6, 7 & 8 (Advanced Parsers, Modes, Cl
       "\tmedia: autoselect (2.5Gbase-T <full-duplex>)",
       "\tstatus: active"
     ].join("\n");
-    expect(parseMacOsIfconfigLinkSpeeds(macIfconfig)).toEqual([
+    assert.deepEqual(parseMacOsIfconfigLinkSpeeds(macIfconfig), [
       { interface: "en0", type: "ethernet", status: "up", linkSpeedMbps: 1000 },
       { interface: "en1", type: "ethernet", status: "down", linkSpeedMbps: null },
       { interface: "en2", type: "ethernet", status: "up", linkSpeedMbps: 2500 }
     ]);
 
-    expect(
+    assert.deepEqual(
       parseWindowsNetshWifi(
         "Name                   : Wi-Fi\nState                  : connected\nSSID                   : Studio5G\nReceive rate (Mbps)    : 433.3\nSignal                 : 91%"
-      )
-    ).toEqual({
-      connected: true,
-      interface: "Wi-Fi",
-      ssid: "Studio5G",
-      signalStrength: 91,
-      linkSpeedMbps: 433.3
-    });
+      ),
+      {
+        connected: true,
+        interface: "Wi-Fi",
+        ssid: "Studio5G",
+        signalStrength: 91,
+        linkSpeedMbps: 433.3
+      }
+    );
 
-    expect(
+    assert.deepEqual(
       parseWindowsNetshWifi([
         "There are 2 interfaces on the system:",
         "Name                   : Wi-Fi 1",
@@ -438,73 +430,87 @@ describe("Network Information — Sections 6, 7 & 8 (Advanced Parsers, Modes, Cl
         "SSID                   : ConnectedNet",
         "Receive rate (Mbps)    : 866.7",
         "Signal                 : 88%"
-      ].join("\r\n"))
-    ).toEqual({
-      connected: true,
-      interface: "Wi-Fi 2",
-      ssid: "ConnectedNet",
-      signalStrength: 88,
-      linkSpeedMbps: 866.7
-    });
+      ].join("\r\n")),
+      {
+        connected: true,
+        interface: "Wi-Fi 2",
+        ssid: "ConnectedNet",
+        signalStrength: 88,
+        linkSpeedMbps: 866.7
+      }
+    );
 
-    expect(parseEndpoint("[::1]:8080")).toEqual({ address: "::1", port: 8080 });
-    expect(parseEndpoint("127.0.0.1:443")).toEqual({ address: "127.0.0.1", port: 443 });
-    expect(parseEndpoint("127.0.0.1:")).toEqual({ address: "127.0.0.1", port: null });
-    expect(parseEndpoint("[::1]:")).toEqual({ address: "::1", port: null });
+    assert.deepEqual(parseEndpoint("[::1]:8080"), { address: "::1", port: 8080 });
+    assert.deepEqual(parseEndpoint("127.0.0.1:443"), { address: "127.0.0.1", port: 443 });
+    assert.deepEqual(parseEndpoint("127.0.0.1:"), { address: "127.0.0.1", port: null });
+    assert.deepEqual(parseEndpoint("[::1]:"), { address: "::1", port: null });
 
     const ssEntries = parseSsConnections(
       "tcp LISTEN 0 128 0.0.0.0:22 0.0.0.0:*\ntcp ESTAB 0 0 10.0.0.5:51234 93.184.216.34:443"
     );
-    expect(ssEntries).toHaveLength(2);
-    expect(ssEntries[0]).toMatchObject({ protocol: "tcp", state: "LISTEN", localPort: 22 });
-    expect(ssEntries[1]).toMatchObject({ protocol: "tcp", state: "ESTAB", remotePort: 443 });
+    assert.equal(ssEntries.length, 2);
+    assert.equal(ssEntries[0].protocol, "tcp");
+    assert.equal(ssEntries[0].state, "LISTEN");
+    assert.equal(ssEntries[0].localPort, 22);
+    assert.equal(ssEntries[1].protocol, "tcp");
+    assert.equal(ssEntries[1].state, "ESTAB");
+    assert.equal(ssEntries[1].remotePort, 443);
 
     const macNetstat = parseNetstatConnections(
       "tcp4 0 0 127.0.0.1.3000 *.* LISTEN\ntcp4 0 0 192.168.1.5.54321 1.1.1.1.443 ESTABLISHED\ntcp4 0 0 127.0.0.1. *.* LISTEN"
     );
-    expect(macNetstat).toHaveLength(3);
-    expect(macNetstat[0]).toMatchObject({ protocol: "tcp4", state: "LISTEN", localPort: 3000 });
-    expect(macNetstat[1]).toMatchObject({ protocol: "tcp4", state: "ESTABLISHED", remotePort: 443 });
-    expect(macNetstat[2]).toMatchObject({ protocol: "tcp4", state: "LISTEN", localPort: null });
+    assert.equal(macNetstat.length, 3);
+    assert.equal(macNetstat[0].protocol, "tcp4");
+    assert.equal(macNetstat[0].state, "LISTEN");
+    assert.equal(macNetstat[0].localPort, 3000);
+    assert.equal(macNetstat[1].protocol, "tcp4");
+    assert.equal(macNetstat[1].state, "ESTABLISHED");
+    assert.equal(macNetstat[1].remotePort, 443);
+    assert.equal(macNetstat[2].protocol, "tcp4");
+    assert.equal(macNetstat[2].state, "LISTEN");
+    assert.equal(macNetstat[2].localPort, null);
   });
 
   it("supports basic and advanced modes without requiring any user approval parameter", async () => {
-    expect(BASIC_ADVANCED_NETWORK_SECTIONS).not.toContain("firewall");
-    expect(ALL_ADVANCED_NETWORK_SECTIONS).toContain("firewall");
+    assert.ok(!BASIC_ADVANCED_NETWORK_SECTIONS.includes("firewall"));
+    assert.ok(ALL_ADVANCED_NETWORK_SECTIONS.includes("firewall"));
 
     const basic = await getAdvancedNetworkInfo({ mode: "basic", sections: ["dnsConfig"] });
     logResult("getAdvancedNetworkInfo (basic)", basic);
-    expect(basic.dnsConfig?.available).toBe(true);
-    expect(basic.firewall).toBeUndefined();
-    expect(basic.metadata.mode).toBe("basic");
+    assert.equal(basic.dnsConfig?.available, true);
+    assert.equal(basic.firewall, undefined);
+    assert.equal(basic.metadata.mode, "basic");
 
     const advanced = await getAdvancedNetworkInfo({ mode: "advanced", sections: ["dnsConfig", "firewall"] });
     logResult("getAdvancedNetworkInfo (advanced)", advanced);
-    expect(advanced.dnsConfig?.available).toBe(true);
-    expect(typeof advanced.firewall?.available).toBe("boolean");
-    expect(advanced.metadata.mode).toBe("advanced");
+    assert.equal(advanced.dnsConfig?.available, true);
+    assert.equal(typeof advanced.firewall?.available, "boolean");
+    assert.equal(advanced.metadata.mode, "advanced");
 
-    await expect(getAdvancedNetworkInfo({ mode: /** @type {any} */ ("root") })).rejects.toMatchObject({
-      code: "INVALID_INPUT"
-    });
-    await expect(getAdvancedNetworkInfo({ sections: ["unknownSection"] })).rejects.toMatchObject({
-      code: "INVALID_INPUT"
-    });
-    await expect(getAdvancedNetworkInfo({ sections: /** @type {any} */ ("gateway") })).rejects.toMatchObject({
-      code: "INVALID_INPUT"
-    });
+    await assert.rejects(
+      () => getAdvancedNetworkInfo({ mode: /** @type {any} */ ("root") }),
+      { code: "INVALID_INPUT" }
+    );
+    await assert.rejects(
+      () => getAdvancedNetworkInfo({ sections: ["unknownSection"] }),
+      { code: "INVALID_INPUT" }
+    );
+    await assert.rejects(
+      () => getAdvancedNetworkInfo({ sections: /** @type {any} */ ("gateway") }),
+      { code: "INVALID_INPUT" }
+    );
   });
 
   it("exposes all network APIs on createGoSeek() client and rejects after dispose()", async () => {
     const client = createGoSeek();
-    expect(client.getBasicNetworkInfo().arch).toBe(process.arch);
-    expect(Array.isArray(client.getIpAddresses().all)).toBe(true);
-    expect(Array.isArray(client.getDnsServers())).toBe(true);
+    assert.equal(client.getBasicNetworkInfo().arch, process.arch);
+    assert.ok(Array.isArray(client.getIpAddresses().all));
+    assert.ok(Array.isArray(client.getDnsServers()));
 
     client.dispose();
-    expect(() => client.getBasicNetworkInfo()).toThrow(/disposed/);
-    expect(() => client.getIpAddresses()).toThrow(/disposed/);
-    await expect(client.lookupDns("example.com")).rejects.toThrow(/disposed/);
-    await expect(client.getAdvancedNetworkInfo()).rejects.toThrow(/disposed/);
+    assert.throws(() => client.getBasicNetworkInfo(), /disposed/);
+    assert.throws(() => client.getIpAddresses(), /disposed/);
+    await assert.rejects(() => client.lookupDns("example.com"), /disposed/);
+    await assert.rejects(() => client.getAdvancedNetworkInfo(), /disposed/);
   });
 });

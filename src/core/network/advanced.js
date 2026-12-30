@@ -1,9 +1,8 @@
 import dns from "node:dns/promises";
-import { readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { asErrorInfo, createGoSeekError } from "../errors.js";
 import { getNativeProvider } from "../native/index.js";
-import { readText, runCommand, toArray } from "../native/helpers.js";
+import { readDir, readText, runCommand, toArray } from "../native/helpers.js";
 
 export const BASIC_ADVANCED_NETWORK_SECTIONS = Object.freeze([
   "gateway",
@@ -607,13 +606,13 @@ export async function getLinkSpeeds() {
   const platform = process.platform;
   if (platform === "linux") {
     const base = "/sys/class/net";
-    const names = await readdir(base).catch(() => []);
+    const names = await readDir(base).catch(() => []);
     const results = [];
     for (const name of names) {
       const [speedRaw, operstateRaw, wirelessCheck] = await Promise.all([
         readText(join(base, name, "speed")),
         readText(join(base, name, "operstate")),
-        readdir(join(base, name, "wireless")).then(() => true).catch(() => false)
+        readDir(join(base, name, "wireless")).then(() => true).catch(() => false)
       ]);
       const speedNum = speedRaw !== null ? Number(speedRaw.trim()) : null;
       results.push({
@@ -663,7 +662,7 @@ export async function getNetworkAdapters() {
   const platform = process.platform;
   if (platform === "linux") {
     const base = "/sys/class/net";
-    const names = await readdir(base).catch(() => []);
+    const names = await readDir(base).catch(() => []);
     const adapters = [];
     for (const name of names) {
       const [uevent, vendor, device, mac, speedRaw] = await Promise.all([

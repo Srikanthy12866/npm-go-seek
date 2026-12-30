@@ -1,11 +1,12 @@
-import { readdir, statfs } from "node:fs/promises";
 import { join } from "node:path";
 import {
   getCpuFromOs,
   getMemoryFromOs,
   getNetworkInterfacesFromOs,
+  getStatFs,
   getSystemFromOs,
   parseKeyValues,
+  readDir,
   readText,
   runCommand
 } from "./helpers.js";
@@ -168,7 +169,7 @@ export async function getPciDevices() {
     /** @type {Array<Record<string, string>>} */
     const devices = [];
     const base = "/sys/bus/pci/devices";
-    const entries = await readdir(base).catch(() => []);
+    const entries = await readDir(base).catch(() => []);
     for (const entry of entries) {
       const [vendor, device, cls] = await Promise.all([
         readText(join(base, entry, "vendor")),
@@ -220,7 +221,7 @@ export async function getDiskInfo() {
         type: "disk"
       }));
   } catch {
-    const blocks = await readdir("/sys/block").catch(() => []);
+    const blocks = await readDir("/sys/block").catch(() => []);
     for (const blk of blocks) {
       if (blk.startsWith("loop") || blk.startsWith("ram")) continue;
       const [sectors, rotational, model] = await Promise.all([
@@ -240,7 +241,7 @@ export async function getDiskInfo() {
   /** @type {Array<Record<string, unknown>>} */
   const filesystems = [];
   try {
-    const stats = await statfs("/");
+    const stats = await getStatFs("/");
     const size = stats.blocks * stats.bsize;
     const available = stats.bavail * stats.bsize;
     const used = Math.max(0, size - stats.bfree * stats.bsize);
@@ -281,7 +282,7 @@ export async function getUsbDevices() {
     /** @type {Array<Record<string, string>>} */
     const devices = [];
     const base = "/sys/bus/usb/devices";
-    const entries = await readdir(base).catch(() => []);
+    const entries = await readDir(base).catch(() => []);
     for (const entry of entries) {
       const [idVendor, idProduct, manufacturer, product] = await Promise.all([
         readText(join(base, entry, "idVendor")),
@@ -310,7 +311,7 @@ export async function getInstalledSoftware() {
 export async function getCpuTemperature() {
   /** @type {number[]} */
   const temps = [];
-  const zones = await readdir("/sys/class/thermal").catch(() => []);
+  const zones = await readDir("/sys/class/thermal").catch(() => []);
   for (const zone of zones) {
     if (!zone.startsWith("thermal_zone")) continue;
     const raw = await readText(`/sys/class/thermal/${zone}/temp`);
@@ -319,9 +320,9 @@ export async function getCpuTemperature() {
     if (Number.isFinite(val)) temps.push(val > 1000 ? Number((val / 1000).toFixed(2)) : val);
   }
   if (temps.length === 0) {
-    const hwmons = await readdir("/sys/class/hwmon").catch(() => []);
+    const hwmons = await readDir("/sys/class/hwmon").catch(() => []);
     for (const hm of hwmons) {
-      const files = await readdir(`/sys/class/hwmon/${hm}`).catch(() => []);
+      const files = await readDir(`/sys/class/hwmon/${hm}`).catch(() => []);
       for (const f of files) {
         if (!/^temp\d+_input$/.test(f)) continue;
         const raw = await readText(`/sys/class/hwmon/${hm}/${f}`);

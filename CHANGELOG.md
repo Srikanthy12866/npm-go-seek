@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.1.0
+
+> **Minor Release (`black-cat`):** Minimal devDependencies (`tsup` and `vitest` removed; 135 → 3 lockfile packages), direct pure-ESM `src/` exports, and full migration to Node.js built-in `node --test`.
+
+### Tooling & Packaging
+- Removed `tsup` and `vitest` from `devDependencies` (retaining only `typescript` and `@types/node` for strict JSDoc type-checking), shrinking `package-lock.json` from 135 transitive packages to 3.
+- Deleted `tsup.config.js` and `vitest.config.js` and removed them from `.npmignore`.
+- Published pure ESM `src/` directly by pointing `main`, `module`, and conditional `exports` to `./src/index.js` and `./src/adapters/browser.js` and replacing `"dist"` with `"src"` in `files`.
+- Updated `scripts`: `"test": "node --test tests"`, `"test:watch": "node --test --watch tests"`, and `"build": "tsc -p jsconfig.json"`.
+
+### Testing & Internal Hooks
+- Added non-public internal test-injection helpers (`setCollectorDepsForTesting`, `setGoSeekDepsForTesting`, `setMonitorDepsForTesting`, `setNativeHelpersDepsForTesting`, `setElevatedDepsForTesting`) — not re-exported from `src/index.js` — so all tests run with zero experimental Node flags across Node 20/22/24/26.
+- Migrated all 6 existing test files (68 tests) from `vitest` to Node.js built-in `node:test` and `node:assert/strict`.
+- Added `tests/cross-os.test.js` verifying every function separately across `linux`, `darwin`, `win32`, `freebsd`, `electron`, and `browser` environments (7 test files, 133 tests total).
+
+### Documentation
+- Updated `README.md`, `docs/USER_MANUAL.md`, and `AGENTS.md` for `v1.1.0`, `src/` exports, and the Node.js built-in test runner.
+
 ## 1.0.2
 
 > **Patch Release (`black-cat`):** Bug fixes for macOS elevated snapshot scripts, monitor lifecycle safety, network parsers, Windows Wi-Fi/link-speed detection, input validation, public network metadata accuracy, Linux thermal parsing, and CPU load clamping.
