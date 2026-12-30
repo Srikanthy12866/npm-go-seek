@@ -1,8 +1,8 @@
-import { statfs } from "node:fs/promises";
 import {
   getCpuFromOs,
   getMemoryFromOs,
   getNetworkInterfacesFromOs,
+  getStatFs,
   getSystemFromOs,
   runCommand
 } from "./helpers.js";
@@ -125,7 +125,7 @@ export async function getDiskInfo() {
   /** @type {Array<Record<string, unknown>>} */
   const filesystems = [];
   try {
-    const stats = await statfs("/");
+    const stats = await getStatFs("/");
     const size = stats.blocks * stats.bsize;
     const available = stats.bavail * stats.bsize;
     const used = Math.max(0, size - stats.bfree * stats.bsize);

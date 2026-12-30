@@ -1,9 +1,26 @@
 import { execFile } from "node:child_process";
-import { readFile } from "node:fs/promises";
+import { readFile, readdir, statfs } from "node:fs/promises";
 import os from "node:os";
 import { promisify } from "node:util";
 
 const execFileAsync = promisify(execFile);
+
+const defaultDeps = {
+  execFileAsync,
+  readFile,
+  readdir,
+  statfs
+};
+let deps = { ...defaultDeps };
+
+/**
+ * Override internal native helper dependencies in unit tests.
+ * @internal
+ * @param {Partial<typeof defaultDeps>} [overrides]
+ */
+export function setNativeHelpersDepsForTesting(overrides) {
+  deps = overrides ? { ...defaultDeps, ...overrides } : { ...defaultDeps };
+}
 
 /**
  * Run a command safely via execFile without spawning a shell.
@@ -13,7 +30,7 @@ const execFileAsync = promisify(execFile);
  * @returns {Promise<string>}
  */
 export async function runCommand(command, args, { timeout = 15_000, maxBuffer = 16 * 1024 * 1024 } = {}) {
-  const { stdout } = await execFileAsync(command, args, {
+  const { stdout } = await deps.execFileAsync(command, args, {
     timeout,
     maxBuffer,
     windowsHide: true,
@@ -29,10 +46,28 @@ export async function runCommand(command, args, { timeout = 15_000, maxBuffer = 
  */
 export async function readText(filePath) {
   try {
-    return await readFile(filePath, "utf8");
+    return await deps.readFile(filePath, "utf8");
   } catch {
     return null;
   }
+}
+
+/**
+ * Read entries in a directory via injectable fs helper.
+ * @param {string} dirPath
+ * @returns {Promise<string[]>}
+ */
+export async function readDir(dirPath) {
+  return deps.readdir(dirPath);
+}
+
+/**
+ * Read filesystem statistics via injectable fs helper.
+ * @param {string} targetPath
+ * @returns {Promise<import("node:fs").StatsFs>}
+ */
+export async function getStatFs(targetPath) {
+  return deps.statfs(targetPath);
 }
 
 /**

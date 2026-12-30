@@ -8,6 +8,23 @@ import { createGoSeekError, isGoSeekError, asErrorInfo } from "./errors.js";
 
 const execFileAsync = promisify(execFile);
 
+const defaultDeps = {
+  execFileAsync,
+  runInteractive,
+  isRoot: () => typeof process.getuid === "function" && process.getuid() === 0,
+  isTTY: () => Boolean(process.stdin.isTTY)
+};
+let deps = { ...defaultDeps };
+
+/**
+ * Override internal elevated collector dependencies in unit tests.
+ * @internal
+ * @param {Partial<typeof defaultDeps>} [overrides]
+ */
+export function setElevatedDepsForTesting(overrides) {
+  deps = overrides ? { ...defaultDeps, ...overrides } : { ...defaultDeps };
+}
+
 /**
  * Run a command with inherited stdio so interactive terminal prompts (e.g. sudo) work.
  * @param {string} command
@@ -426,7 +443,7 @@ export function parsePosixOutput(raw, boundary, sections, platform) {
  */
 async function isWindowsAdmin(timeout) {
   try {
-    const { stdout } = await execFileAsync(
+    const { stdout } = await deps.execFileAsync(
       "powershell.exe",
       [
         "-NoProfile",
@@ -493,7 +510,7 @@ export async function collectElevatedSnapshot({
 
       const alreadyAdmin = await isWindowsAdmin(timeout);
       if (alreadyAdmin) {
-        await execFileAsync(
+        await deps.execFileAsync(
           "powershell.exe",
           ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", scriptPath],
           { timeout, windowsHide: true }
@@ -501,7 +518,7 @@ export async function collectElevatedSnapshot({
       } else {
         const launch = buildWindowsElevationCommand(scriptPath);
 
-        await execFileAsync(
+        await deps.execFileAsync(
           "powershell.exe",
           ["-NoProfile", "-NonInteractive", "-Command", launch],
           { timeout, windowsHide: true }
@@ -528,22 +545,22 @@ export async function collectElevatedSnapshot({
         mode: 0o700
       });
 
-      const alreadyRoot = typeof process.getuid === "function" && process.getuid() === 0;
+      const alreadyRoot = deps.isRoot();
       if (alreadyRoot) {
-        await execFileAsync("/bin/sh", [scriptPath], { timeout });
+        await deps.execFileAsync("/bin/sh", [scriptPath], { timeout });
       } else if (platform === "darwin") {
         const cmd = `do shell script ${asQuote(`/bin/sh ${shQuote(scriptPath)}`)} with administrator privileges with prompt ${asQuote(reason)}`;
-        await execFileAsync("osascript", ["-e", cmd], { timeout });
+        await deps.execFileAsync("osascript", ["-e", cmd], { timeout });
       } else {
         const hasGui = Boolean(process.env.DISPLAY || process.env.WAYLAND_DISPLAY);
         const runSudo = () =>
-          process.stdin.isTTY
-            ? runInteractive("sudo", ["/bin/sh", scriptPath], timeout)
-            : execFileAsync("sudo", ["-n", "/bin/sh", scriptPath], { timeout });
+          deps.isTTY()
+            ? deps.runInteractive("sudo", ["/bin/sh", scriptPath], timeout)
+            : deps.execFileAsync("sudo", ["-n", "/bin/sh", scriptPath], { timeout });
 
         if (hasGui) {
           try {
-            await execFileAsync("pkexec", ["/bin/sh", scriptPath], { timeout });
+            await deps.execFileAsync("pkexec", ["/bin/sh", scriptPath], { timeout });
           } catch (error) {
             if (isPermissionDeniedError(error)) throw error;
             await runSudo();

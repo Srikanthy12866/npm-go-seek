@@ -11,8 +11,9 @@
 - Updated `scripts`: `"test": "node --test tests"`, `"test:watch": "node --test --watch tests"`, and `"build": "tsc -p jsconfig.json"`.
 
 ### Testing & Internal Hooks
-- Added non-public internal test-injection helpers (`setCollectorDepsForTesting`, `setGoSeekDepsForTesting`, `setMonitorDepsForTesting`) — not re-exported from `src/index.js` — so all tests run with zero experimental Node flags across Node 20/22/24/26.
-- Migrated all 6 test files (68 tests) from `vitest` to Node.js built-in `node:test` and `node:assert/strict`.
+- Added non-public internal test-injection helpers (`setCollectorDepsForTesting`, `setGoSeekDepsForTesting`, `setMonitorDepsForTesting`, `setNativeHelpersDepsForTesting`, `setElevatedDepsForTesting`) — not re-exported from `src/index.js` — so all tests run with zero experimental Node flags across Node 20/22/24/26.
+- Migrated all 6 existing test files (68 tests) from `vitest` to Node.js built-in `node:test` and `node:assert/strict`.
+- Added `tests/cross-os.test.js` verifying every function separately across `linux`, `darwin`, `win32`, `freebsd`, `electron`, and `browser` environments (7 test files, 133 tests total).
 
 ### Documentation
 - Updated `README.md`, `docs/USER_MANUAL.md`, and `AGENTS.md` for `v1.1.0`, `src/` exports, and the Node.js built-in test runner.
