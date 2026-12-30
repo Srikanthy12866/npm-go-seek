@@ -1557,7 +1557,7 @@ describe("Cross-OS: collectElevatedSnapshot (linux, darwin, win32, freebsd)", ()
         const scriptMatch = String(args[1]).match(/\/bin\/sh '([^']+)'/);
         assert.ok(scriptMatch, "expected script path in osascript");
         assert.ok(String(args[1]).includes("Custom Prompt"));
-        await writeMockPosixOutput(scriptMatch[1], {
+        await writeMockPosixOutput(scriptMatch[1].replaceAll("\\\\", "\\"), {
           bios: JSON.stringify({ SPHardwareDataType: [{ machine_model: "Mac15,6" }] })
         });
         return { stdout: "", stderr: "" };

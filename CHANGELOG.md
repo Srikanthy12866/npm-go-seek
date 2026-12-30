@@ -8,7 +8,7 @@
 - Removed `tsup` and `vitest` from `devDependencies` (retaining only `typescript` and `@types/node` for strict JSDoc type-checking), shrinking `package-lock.json` from 135 transitive packages to 3.
 - Deleted `tsup.config.js` and `vitest.config.js` and removed them from `.npmignore`.
 - Published pure ESM `src/` directly by pointing `main`, `module`, and conditional `exports` to `./src/index.js` and `./src/adapters/browser.js` and replacing `"dist"` with `"src"` in `files`.
-- Updated `scripts`: `"test": "node --test tests"`, `"test:watch": "node --test --watch tests"`, and `"build": "tsc -p jsconfig.json"`.
+- Updated `scripts`: `"test": "node --test"`, `"test:watch": "node --test --watch"`, and `"build": "tsc -p jsconfig.json"`.
 
 ### Testing & Internal Hooks
 - Added non-public internal test-injection helpers (`setCollectorDepsForTesting`, `setGoSeekDepsForTesting`, `setMonitorDepsForTesting`, `setNativeHelpersDepsForTesting`, `setElevatedDepsForTesting`) — not re-exported from `src/index.js` — so all tests run with zero experimental Node flags across Node 20/22/24/26.
