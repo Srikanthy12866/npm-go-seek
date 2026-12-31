@@ -1,5 +1,6 @@
 import { createConnection } from "node:net";
 import { performance } from "node:perf_hooks";
+import { createGoSeekError } from "../errors.js";
 import {
   assertNonEmptyString,
   assertValidPort,
@@ -158,4 +159,81 @@ export async function checkHttpConnectivity(options) {
 export async function checkHttpsConnectivity(options) {
   assertValidUrl(options?.url, ["https:"]);
   return checkHttpConnectivity(options);
+}
+
+/**
+ * Run multiple TCP connectivity probes and compute latency statistics
+ * (`minMs`, `maxMs`, `avgMs`, `jitterMs`, and `lossPercent`).
+ * @param {{
+ *   host: string,
+ *   port: number,
+ *   count?: number,
+ *   timeout?: number,
+ *   intervalMs?: number
+ * }} options
+ */
+export async function measureTcpLatency(options) {
+  const host = assertNonEmptyString(options?.host, "host");
+  const port = assertValidPort(options?.port);
+  const timeoutMs = assertValidTimeout(options?.timeout, 3000);
+  const count = options?.count ?? 5;
+  const intervalMs = options?.intervalMs ?? 100;
+
+  if (typeof count !== "number" || !Number.isInteger(count) || count < 1 || count > 100) {
+    throw createGoSeekError("Expected count to be an integer between 1 and 100.", {
+      code: "INVALID_INPUT"
+    });
+  }
+  if (typeof intervalMs !== "number" || !Number.isFinite(intervalMs) || intervalMs < 0) {
+    throw createGoSeekError("Expected intervalMs to be a non-negative finite number.", {
+      code: "INVALID_INPUT"
+    });
+  }
+
+  const samples = [];
+  /** @type {number[]} */
+  const rtts = [];
+
+  for (let i = 0; i < count; i++) {
+    const res = await checkTcpConnectivity({ host, port, timeout: timeoutMs });
+    samples.push(res);
+    if (res.connected) rtts.push(res.latencyMs);
+    if (intervalMs > 0 && i < count - 1) {
+      await new Promise((resolve) => setTimeout(resolve, intervalMs));
+    }
+  }
+
+  const succeeded = rtts.length;
+  const failed = count - succeeded;
+  const lossPercent = Number(((failed / count) * 100).toFixed(2));
+  const minMs = succeeded > 0 ? Math.min(...rtts) : null;
+  const maxMs = succeeded > 0 ? Math.max(...rtts) : null;
+  const avgMs = succeeded > 0
+    ? Number((rtts.reduce((sum, v) => sum + v, 0) / succeeded).toFixed(2))
+    : null;
+
+  let jitterMs = null;
+  if (rtts.length >= 2) {
+    let diffSum = 0;
+    for (let i = 1; i < rtts.length; i++) {
+      diffSum += Math.abs(rtts[i] - rtts[i - 1]);
+    }
+    jitterMs = Number((diffSum / (rtts.length - 1)).toFixed(2));
+  } else if (rtts.length === 1) {
+    jitterMs = 0;
+  }
+
+  return {
+    host,
+    port,
+    count,
+    succeeded,
+    failed,
+    lossPercent,
+    minMs,
+    maxMs,
+    avgMs,
+    jitterMs,
+    samples
+  };
 }

@@ -38,6 +38,10 @@ describe("Go-Seek public API", () => {
       getUsbDevices: mock.fn(async () => [{ name: "Keyboard" }]),
       getPciDevices: mock.fn(async () => [{ type: "VGA" }]),
       getInstalledSoftware: mock.fn(async () => [{ name: "node", version: "24.0.0" }]),
+      getBatteryInfo: mock.fn(async () => ({ hasBattery: false, isCharging: false, acConnected: true, percent: null, status: "no-battery", cycleCount: null, healthPercent: null, batteries: [] })),
+      getProcesses: mock.fn(async () => [
+        { pid: 100, ppid: 1, cpuPercent: 12.5, memPercent: 1.5, memoryBytes: 50_000, state: "S", user: "alice", name: "node" }
+      ]),
       getCpuTemperature: mock.fn(async () => ({ main: 45 })),
       getDiskIO: mock.fn(async () => ({ rIO: 100, wIO: 50 })),
       getNetworkStats: mock.fn(async () => [{ iface: "eth0", rx_bytes: 10 }])
@@ -77,7 +81,7 @@ describe("Go-Seek public API", () => {
     logResult("getCapabilities", capabilities);
     assert.equal(capabilities.runtime, "node");
     assert.ok(capabilities.sections.includes("cpu"));
-    assert.deepEqual(capabilities.optionalSections, ["software"]);
+    assert.deepEqual(capabilities.optionalSections, ["software", "battery", "environment", "processes"]);
     assert.deepEqual(capabilities.metrics, [
       "cpu",
       "memory",
@@ -102,7 +106,10 @@ describe("Go-Seek public API", () => {
       network: await client.getNetworkInfo(),
       usb: await client.getUsbDevices(),
       pci: await client.getPciDevices(),
-      software: await client.getInstalledSoftware()
+      software: await client.getInstalledSoftware(),
+      battery: await client.getBatteryInfo(),
+      processes: await client.getProcesses(),
+      topProcesses: await client.getTopProcesses({ sortBy: "cpu", limit: 1 })
     };
     logResult("individualSections", sections);
     assert.deepEqual(sections.system, { platform: "linux", distro: "Ubuntu" });
@@ -119,6 +126,9 @@ describe("Go-Seek public API", () => {
     assert.deepEqual(sections.usb, [{ name: "Keyboard" }]);
     assert.deepEqual(sections.pci, [{ type: "VGA" }]);
     assert.deepEqual(sections.software, [{ name: "node", version: "24.0.0" }]);
+    assert.equal(sections.battery.hasBattery, false);
+    assert.equal(sections.processes.length, 1);
+    assert.equal(sections.topProcesses.length, 1);
     client.dispose();
   });
 
@@ -187,9 +197,9 @@ describe("Go-Seek public API", () => {
     client.dispose();
   });
 
-  it("rejects unknown section in collectSection and keeps software opt-in", async () => {
+  it("rejects unknown section in collectSection and keeps optional sections opt-in", async () => {
     assert.equal(AVAILABLE_SECTIONS.length, 10);
-    assert.deepEqual(OPTIONAL_SECTIONS, ["software"]);
+    assert.deepEqual(OPTIONAL_SECTIONS, ["software", "battery", "environment", "processes"]);
     assert.ok(!AVAILABLE_SECTIONS.includes("software"));
     await assert.rejects(() => collectSection("unknown"), TypeError);
   });

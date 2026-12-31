@@ -93,6 +93,8 @@ describe("Native Node.js helpers", () => {
     assert.equal(typeof provider.getUsbDevices, "function");
     assert.equal(typeof provider.getPciDevices, "function");
     assert.equal(typeof provider.getInstalledSoftware, "function");
+    assert.equal(typeof provider.getBatteryInfo, "function");
+    assert.equal(typeof provider.getProcesses, "function");
     assert.equal(typeof provider.getCpuTemperature, "function");
     assert.equal(typeof provider.getDiskIO, "function");
     assert.equal(typeof provider.getNetworkStats, "function");
@@ -112,6 +114,8 @@ describe("Native Node.js helpers", () => {
       "getUsbDevices",
       "getPciDevices",
       "getInstalledSoftware",
+      "getBatteryInfo",
+      "getProcesses",
       "getCpuTemperature",
       "getDiskIO",
       "getNetworkStats"

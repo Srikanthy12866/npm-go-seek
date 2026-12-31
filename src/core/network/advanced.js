@@ -1,4 +1,5 @@
 import dns from "node:dns/promises";
+import os from "node:os";
 import { join } from "node:path";
 import { asErrorInfo, createGoSeekError } from "../errors.js";
 import { getNativeProvider } from "../native/index.js";
@@ -13,7 +14,9 @@ export const BASIC_ADVANCED_NETWORK_SECTIONS = Object.freeze([
   "adapters",
   "stats",
   "connections",
-  "listeningPorts"
+  "listeningPorts",
+  "proxy",
+  "vpn"
 ]);
 
 export const ALL_ADVANCED_NETWORK_SECTIONS = Object.freeze([
@@ -825,6 +828,146 @@ export async function getFirewallRules() {
 }
 
 /**
+ * Parse macOS `scutil --proxy` output into normalized proxy settings.
+ * @param {string} text
+ */
+export function parseMacOsScutilProxy(text) {
+  /** @type {Record<string, string>} */
+  const map = {};
+  for (const line of text.split(/\r?\n/)) {
+    const idx = line.indexOf(":");
+    if (idx <= 0) continue;
+    map[line.slice(0, idx).trim()] = line.slice(idx + 1).trim();
+  }
+  const httpProxy = map.HTTPEnable === "1" && map.HTTPProxy
+    ? `http://${map.HTTPProxy}${map.HTTPPort ? `:${map.HTTPPort}` : ""}`
+    : null;
+  const httpsProxy = map.HTTPSEnable === "1" && map.HTTPSProxy
+    ? `http://${map.HTTPSProxy}${map.HTTPSPort ? `:${map.HTTPSPort}` : ""}`
+    : null;
+  const socksProxy = map.SOCKSEnable === "1" && map.SOCKSProxy
+    ? `socks://${map.SOCKSProxy}${map.SOCKSPort ? `:${map.SOCKSPort}` : ""}`
+    : null;
+  return {
+    enabled: Boolean(httpProxy || httpsProxy || socksProxy),
+    httpProxy,
+    httpsProxy,
+    socksProxy,
+    noProxy: null,
+    source: "scutil"
+  };
+}
+
+/**
+ * Parse Windows Internet Settings registry proxy payload into normalized proxy settings.
+ * @param {unknown} raw
+ */
+export function parseWindowsProxySettings(raw) {
+  const obj = raw && typeof raw === "object" ? /** @type {Record<string, unknown>} */ (raw) : {};
+  const enabled = Number(obj.ProxyEnable ?? 0) === 1;
+  const server = typeof obj.ProxyServer === "string" && obj.ProxyServer.trim()
+    ? obj.ProxyServer.trim()
+    : null;
+  const bypass = typeof obj.ProxyOverride === "string" && obj.ProxyOverride.trim()
+    ? obj.ProxyOverride.trim()
+    : null;
+  return {
+    enabled: Boolean(enabled && server),
+    httpProxy: enabled ? server : null,
+    httpsProxy: enabled ? server : null,
+    socksProxy: null,
+    noProxy: bypass,
+    source: "windows-registry"
+  };
+}
+
+/**
+ * Read active proxy configuration from environment variables, falling back to OS settings.
+ */
+export async function getProxyConfig() {
+  const envHttp = process.env.HTTPS_PROXY ? null : (process.env.HTTP_PROXY || process.env.http_proxy || null);
+  const httpProxy = process.env.HTTP_PROXY || process.env.http_proxy || envHttp;
+  const httpsProxy = process.env.HTTPS_PROXY || process.env.https_proxy || null;
+  const socksProxy = process.env.ALL_PROXY || process.env.all_proxy || null;
+  const noProxy = process.env.NO_PROXY || process.env.no_proxy || null;
+
+  if (httpProxy || httpsProxy || socksProxy) {
+    return {
+      enabled: true,
+      httpProxy,
+      httpsProxy,
+      socksProxy,
+      noProxy,
+      source: "env"
+    };
+  }
+
+  if (process.platform === "darwin") {
+    try {
+      const out = await runCommand("scutil", ["--proxy"]);
+      const parsed = parseMacOsScutilProxy(out);
+      if (parsed.enabled) return { ...parsed, noProxy };
+    } catch {
+      // ignore
+    }
+  } else if (process.platform === "win32") {
+    try {
+      const raw = await runPowerShellJson(
+        "Get-ItemProperty -Path 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings' -ErrorAction SilentlyContinue | Select-Object ProxyEnable, ProxyServer, ProxyOverride"
+      );
+      const parsed = parseWindowsProxySettings(raw);
+      if (parsed.enabled) return parsed;
+    } catch {
+      // ignore
+    }
+  }
+
+  return {
+    enabled: false,
+    httpProxy: null,
+    httpsProxy: null,
+    socksProxy: null,
+    noProxy,
+    source: "none"
+  };
+}
+
+const VPN_IFACE_PATTERN = /^(tun|tap|wg|utun|ppp|vpn|tailscale|zt|nordlynx|proton|ipsec)\d*/i;
+
+/**
+ * Detect likely VPN/tunnel interfaces from an `os.networkInterfaces()` map.
+ * @param {NodeJS.Dict<os.NetworkInterfaceInfo[]>} interfaces
+ */
+export function detectVpnInterfaces(interfaces) {
+  /** @type {Array<{ name: string, addresses: string[], type: string }>} */
+  const matches = [];
+  for (const [name, entries] of Object.entries(interfaces)) {
+    if (!entries || entries.length === 0) continue;
+    if (!VPN_IFACE_PATTERN.test(name)) continue;
+    const addresses = entries.filter((e) => !e.internal).map((e) => e.address);
+    let type = "tunnel";
+    if (/^wg/i.test(name)) type = "wireguard";
+    else if (/^tailscale/i.test(name)) type = "tailscale";
+    else if (/^zt/i.test(name)) type = "zerotier";
+    else if (/^(tun|tap)/i.test(name)) type = "openvpn/tun";
+    else if (/^utun/i.test(name)) type = "macos-utun";
+    else if (/^ppp/i.test(name)) type = "ppp";
+    matches.push({ name, addresses, type });
+  }
+  return {
+    active: matches.length > 0,
+    interfaces: matches
+  };
+}
+
+/**
+ * Detect active VPN/tunnel network interfaces on the current host.
+ */
+export async function getVpnInterfaces() {
+  return detectVpnInterfaces(os.networkInterfaces());
+}
+
+/**
  * Collect Section 6 advanced network information in either `"basic"` (no admin permissions)
  * or `"advanced"` (includes permission-dependent features like firewall rules, best-effort,
  * with no user-approval prompt).
@@ -872,6 +1015,8 @@ export async function getAdvancedNetworkInfo(options = {}) {
     stats: () => native.getNetworkStats(),
     connections: () => getActiveConnections(),
     listeningPorts: () => getListeningPorts(),
+    proxy: () => getProxyConfig(),
+    vpn: () => getVpnInterfaces(),
     firewall: () => getFirewallRules()
   };
 

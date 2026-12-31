@@ -265,3 +265,124 @@ export function getSystemFromOs() {
     uptime: os.uptime()
   };
 }
+
+/**
+ * Parse `ps` output rows formatted as: `pid ppid pcpu pmem rss state user comm`.
+ * @param {string} text
+ * @returns {Array<{
+ *   pid: number,
+ *   ppid: number,
+ *   cpuPercent: number,
+ *   memPercent: number,
+ *   memoryBytes: number,
+ *   state: string,
+ *   user: string,
+ *   name: string
+ * }>}
+ */
+export function parsePsProcesses(text) {
+  /** @type {Array<{ pid: number, ppid: number, cpuPercent: number, memPercent: number, memoryBytes: number, state: string, user: string, name: string }>} */
+  const processes = [];
+  for (const rawLine of text.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line) continue;
+    const match = line.match(/^(\d+)\s+(\d+)\s+([\d.]+)\s+([\d.]+)\s+(\d+)\s+(\S+)\s+(\S+)\s+(.+)$/);
+    if (!match) continue;
+    processes.push({
+      pid: Number(match[1]),
+      ppid: Number(match[2]),
+      cpuPercent: Number(match[3]),
+      memPercent: Number(match[4]),
+      memoryBytes: Number(match[5]) * 1024,
+      state: match[6],
+      user: match[7],
+      name: match[8].trim()
+    });
+  }
+  return processes;
+}
+
+/** @type {{ timestamp: number, byIface: Map<string, { rx: number, tx: number }> } | null} */
+let prevNetSample = null;
+/** @type {{ timestamp: number, rIO: number, wIO: number } | null} */
+let prevDiskSample = null;
+
+/**
+ * Reset internal network and disk rate baselines (useful for unit tests).
+ */
+export function resetRateSamples() {
+  prevNetSample = null;
+  prevDiskSample = null;
+}
+
+/**
+ * Enrich cumulative network interface byte counters with per-second rates (`rx_sec`, `tx_sec`).
+ * Rates are `null` on the first sample (no prior baseline) and clamped `>= 0`.
+ * @param {Array<{ iface: string, rx_bytes: number, tx_bytes: number }>} stats
+ * @param {number} [nowMs]
+ */
+export function enrichNetworkStatsWithRates(stats, nowMs = Date.now()) {
+  const prev = prevNetSample;
+  const elapsedSec = prev ? (nowMs - prev.timestamp) / 1000 : 0;
+  /** @type {Map<string, { rx: number, tx: number }>} */
+  const nextByIface = new Map();
+
+  const enriched = stats.map((entry) => {
+    const rx = Number(entry.rx_bytes ?? 0);
+    const tx = Number(entry.tx_bytes ?? 0);
+    nextByIface.set(entry.iface, { rx, tx });
+
+    const prevEntry = prev?.byIface.get(entry.iface);
+    const hasRate = Boolean(prevEntry && elapsedSec > 0);
+    const rx_sec = hasRate && prevEntry
+      ? Number((Math.max(0, rx - prevEntry.rx) / elapsedSec).toFixed(2))
+      : null;
+    const tx_sec = hasRate && prevEntry
+      ? Number((Math.max(0, tx - prevEntry.tx) / elapsedSec).toFixed(2))
+      : null;
+
+    return {
+      iface: entry.iface,
+      rx_bytes: rx,
+      tx_bytes: tx,
+      rx_sec,
+      tx_sec
+    };
+  });
+
+  prevNetSample = { timestamp: nowMs, byIface: nextByIface };
+  return enriched;
+}
+
+/**
+ * Enrich cumulative disk I/O counters with per-second IOPS rates (`rIO_sec`, `wIO_sec`)
+ * when not already provided by the OS.
+ * @param {{ rIO: number, wIO: number, tIO?: number, rIO_sec?: number | null, wIO_sec?: number | null }} diskIO
+ * @param {number} [nowMs]
+ */
+export function enrichDiskIOWithRates(diskIO, nowMs = Date.now()) {
+  const rIO = Number(diskIO.rIO ?? 0);
+  const wIO = Number(diskIO.wIO ?? 0);
+  const prev = prevDiskSample;
+  const elapsedSec = prev ? (nowMs - prev.timestamp) / 1000 : 0;
+
+  const rIO_sec = typeof diskIO.rIO_sec === "number"
+    ? diskIO.rIO_sec
+    : (prev && elapsedSec > 0
+      ? Number((Math.max(0, rIO - prev.rIO) / elapsedSec).toFixed(2))
+      : null);
+  const wIO_sec = typeof diskIO.wIO_sec === "number"
+    ? diskIO.wIO_sec
+    : (prev && elapsedSec > 0
+      ? Number((Math.max(0, wIO - prev.wIO) / elapsedSec).toFixed(2))
+      : null);
+
+  prevDiskSample = { timestamp: nowMs, rIO, wIO };
+  return {
+    ...diskIO,
+    rIO,
+    wIO,
+    rIO_sec,
+    wIO_sec
+  };
+}
