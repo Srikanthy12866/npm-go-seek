@@ -56,6 +56,7 @@ Before we start, here is a mini dictionary of computer words used in this manual
 10. [Handling Errors Safely](#10-handling-errors-safely)
 11. [Safety & Privacy Rules](#11-safety--privacy-rules)
 12. [Platform Support & Troubleshooting](#12-platform-support--troubleshooting)
+13. [Command-Line Interface (`go-seek` / `npx go-seek`)](#13-command-line-interface-go-seek--npx-go-seek)
 
 ---
 
@@ -594,4 +595,88 @@ Follow these simple golden rules:
 - **Monitor Threshold Alerts:** Pass `thresholds: { cpu, memory, temperature }` and `alertCooldownMs` to `startMonitoring()` / `createGoSeekMonitor()` to listen for `"alert"` events.
 - **Live Throughput & IOPS Rates:** `getNetworkStats()` adds `rx_sec`/`tx_sec` and `getDiskIO()` adds `rIO_sec`/`wIO_sec` on subsequent samples.
 - **Multi-Mount Filesystems:** Linux (`/proc/mounts`) and macOS (`df -kP`) now report all local `/dev/` mounts in `getDiskInfo()`.
-- **CLI (`npx go-seek`):** Run `npx go-seek snapshot --redact`, `npx go-seek metrics --watch`, `npx go-seek network --mode advanced`, `npx go-seek battery`, `npx go-seek env`, `npx go-seek processes --sort memory --limit 5`, `npx go-seek tls example.com`, or `npx go-seek check https://example.com`.
+- **CLI (`npx go-seek`):** See [Section 13 — Command-Line Interface](#13-command-line-interface-go-seek--npx-go-seek) for the full command and flag reference.
+
+---
+
+## 13. Command-Line Interface (`go-seek` / `npx go-seek`)
+
+`go-seek` includes a **zero-dependency CLI** (`bin/go-seek.js` / `src/cli.js`) for inspecting hardware, live metrics, battery, processes, environment, TLS certificates, and network reachability directly from your terminal.
+
+### Running the CLI
+
+```bash
+# Run without installing globally
+npx go-seek <command> [options]
+
+# Or install globally once
+npm install -g go-seek
+go-seek <command> [options]
+```
+
+### Commands
+
+| Command | Description | Key Flags |
+| :--- | :--- | :--- |
+| `snapshot` | Collect host snapshot sections | `--sections <list>`, `--redact`, `--json` |
+| `metrics` | Show live CPU, memory, temp, disk I/O & network metrics | `--watch`, `--interval <ms>`, `--redact`, `--json` |
+| `network` | Collect advanced network info (gateway, Wi-Fi, proxy, VPN, etc.) | `--mode basic \| advanced`, `--redact`, `--json` |
+| `battery` | Show battery and AC power status | `--redact`, `--json` |
+| `env` | Detect container, WSL, VM/hypervisor, CI & runtime info | `--redact`, `--json` |
+| `processes` | List top processes by CPU or memory usage | `--sort cpu \| memory`, `--limit <n>`, `--redact`, `--json` |
+| `tls <host>` | Inspect remote TLS/SSL certificate details (supports hostnames and IPv4/IPv6 literals) | `--port <n>`, `--timeout <ms>`, `--redact`, `--json` |
+| `check <target>` | Check HTTP(S) URL, `host:port`, or `[ipv6]:port` TCP reachability | `--timeout <ms>`, `--redact`, `--json` |
+
+### Options & Flags
+
+| Flag | Default | Details & Validation |
+| :--- | :--- | :--- |
+| `--sections <list>` | Default sections | Comma-separated snapshot sections (e.g. `system,cpu,memory,battery`) |
+| `--mode <mode>` | `basic` | Network mode: `basic` or `advanced` (invalid values exit `1`) |
+| `--watch` | `false` | Stream newline-delimited JSON metrics continuously (`metrics` command) |
+| `--interval <ms>` | `2000` | Polling interval in ms for `--watch` (minimum `500` ms) |
+| `--sort <field>` | `cpu` | Process sort field: `cpu` or `memory` (invalid values exit `1`) |
+| `--limit <n>` | `10` | Maximum number of processes to return |
+| `--port <n>` | `443` | Target port for `tls <host>` |
+| `--timeout <ms>` | `5000` | Network / TLS timeout in ms (minimum `100` ms) |
+| `--redact` | `false` | Mask sensitive identifiers (IPs, MACs, serials, UUIDs, hostnames, usernames) |
+| `--json` | `false` | Print formatted JSON output (commands emit JSON by default) |
+| `-v`, `--version` | — | Print installed `go-seek` version |
+| `-h`, `--help` | — | Print usage help |
+
+### Examples
+
+```bash
+# 1. Host snapshot with privacy redaction
+npx go-seek snapshot --sections system,cpu,memory,network --redact
+
+# 2. One-shot metrics or live streaming every 1 second
+npx go-seek metrics
+npx go-seek metrics --watch --interval 1000 --redact
+
+# 3. Advanced network diagnostics (includes firewall rules)
+npx go-seek network --mode advanced --redact
+
+# 4. Battery, environment, and top memory-consuming processes
+npx go-seek battery
+npx go-seek env
+npx go-seek processes --sort memory --limit 5
+
+# 5. TLS/SSL certificate inspection (hostname or IP literal)
+npx go-seek tls example.com --port 443 --timeout 5000
+npx go-seek tls 127.0.0.1 --port 8443
+
+# 6. Connectivity checks (HTTP/HTTPS URL, host:port, or bracketed [ipv6]:port)
+npx go-seek check https://example.com --timeout 5000
+npx go-seek check 127.0.0.1:5432 --redact
+npx go-seek check [::1]:8080
+```
+
+> **Note:** For IPv6 TCP targets in `go-seek check`, wrap the address in brackets (`[ipv6]:port`, e.g. `[::1]:8080`). Unbracketed IPv6 literals are rejected with exit code `1`.
+
+### Exit Codes
+
+| Exit Code | Meaning |
+| :--- | :--- |
+| `0` | Success (and reachable target for `check`) |
+| `1` | Unknown command, invalid flag/option value, unreachable `check` target, or runtime error |
