@@ -1,6 +1,6 @@
 {
   "name": "go-seek",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "versionName": "black-cat",
   "description": "Zero-dependency, cross-platform system info, hardware inventory, live metrics, and network/DNS diagnostics for Node.js, Electron, and browsers.",
   "keywords": [
@@ -43,6 +43,9 @@
   "module": "./src/index.js",
   "browser": "./src/adapters/browser.js",
   "types": "./types/index.d.ts",
+  "bin": {
+    "go-seek": "./bin/go-seek.js"
+  },
   "exports": {
     ".": {
       "browser": {
@@ -63,6 +66,7 @@
     "./package.json": "./package.json"
   },
   "files": [
+    "bin",
     "src",
     "types",
     "docs",

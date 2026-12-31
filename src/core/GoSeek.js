@@ -2,8 +2,10 @@ import {
   collectSection,
   collectSnapshot,
   collectMetrics,
-  getCapabilities
+  getCapabilities,
+  getTopProcesses
 } from "./collector.js";
+import { redactSnapshot } from "./redact.js";
 import { collectElevatedSnapshot, ELEVATED_SECTIONS } from "./elevated.js";
 
 const defaultDeps = { collectElevatedSnapshot };
@@ -29,6 +31,8 @@ import {
   checkPortAccessibility,
   checkHttpConnectivity,
   checkHttpsConnectivity,
+  measureTcpLatency,
+  getTlsCertificate,
   getPublicIp,
   getPublicNetworkInfo,
   getDefaultGateway,
@@ -40,6 +44,8 @@ import {
   getActiveConnections,
   getListeningPorts,
   getFirewallRules,
+  getProxyConfig,
+  getVpnInterfaces,
   getAdvancedNetworkInfo
 } from "./network/index.js";
 
@@ -81,6 +87,18 @@ export function createGoSeek() {
     async getUsbDevices() { assertActive(); return collectSection("usb"); },
     async getPciDevices() { assertActive(); return collectSection("pci"); },
     async getInstalledSoftware() { assertActive(); return collectSection("software"); },
+    async getBatteryInfo() { assertActive(); return collectSection("battery"); },
+    async getEnvironmentInfo() { assertActive(); return collectSection("environment"); },
+    async getProcesses() { assertActive(); return collectSection("processes"); },
+    /** @param {Parameters<typeof getTopProcesses>[0]} [options] */
+    async getTopProcesses(options) { assertActive(); return getTopProcesses(options); },
+    /**
+     * @template T
+     * @param {T} value
+     * @param {Parameters<typeof redactSnapshot>[1]} [options]
+     * @returns {T}
+     */
+    redactSnapshot(value, options) { assertActive(); return redactSnapshot(value, options); },
 
     // Network Information APIs (Issue #1: Basic, IPv4/IPv6, DNS, Connectivity, Public, Advanced)
     getBasicNetworkInfo() { assertActive(); return getBasicNetworkInfo(); },
@@ -114,6 +132,10 @@ export function createGoSeek() {
     async checkHttpConnectivity(options) { assertActive(); return checkHttpConnectivity(options); },
     /** @param {Parameters<typeof checkHttpsConnectivity>[0]} options */
     async checkHttpsConnectivity(options) { assertActive(); return checkHttpsConnectivity(options); },
+    /** @param {Parameters<typeof measureTcpLatency>[0]} options */
+    async measureTcpLatency(options) { assertActive(); return measureTcpLatency(options); },
+    /** @param {Parameters<typeof getTlsCertificate>[0]} options */
+    async getTlsCertificate(options) { assertActive(); return getTlsCertificate(options); },
     /** @param {Parameters<typeof getPublicIp>[0]} [options] */
     async getPublicIp(options) { assertActive(); return getPublicIp(options); },
     /** @param {Parameters<typeof getPublicNetworkInfo>[0]} [options] */
@@ -127,10 +149,12 @@ export function createGoSeek() {
     async getActiveConnections() { assertActive(); return getActiveConnections(); },
     async getListeningPorts() { assertActive(); return getListeningPorts(); },
     async getFirewallRules() { assertActive(); return getFirewallRules(); },
+    async getProxyConfig() { assertActive(); return getProxyConfig(); },
+    async getVpnInterfaces() { assertActive(); return getVpnInterfaces(); },
     /** @param {Parameters<typeof getAdvancedNetworkInfo>[0]} [options] */
     async getAdvancedNetworkInfo(options) { assertActive(); return getAdvancedNetworkInfo(options); },
 
-    /** @param {{ sections?: readonly string[] }} [options] */
+    /** @param {{ sections?: readonly string[], redact?: boolean | import("./redact.js").RedactOptions }} [options] */
     async getSnapshot(options) {
       assertActive();
       return collectSnapshot(options);
@@ -176,7 +200,7 @@ export function createGoSeek() {
       return getCapabilities();
     },
 
-    /** @param {{ interval?: number }} [options] */
+    /** @param {Parameters<typeof createGoSeekMonitor>[0]} [options] */
     startMonitoring(options = {}) {
       assertActive();
       const monitor = createGoSeekMonitor(options);

@@ -50,6 +50,7 @@ import {
 import { setGoSeekDepsForTesting } from "../src/core/GoSeek.js";
 import {
   resetCpuLoadSample,
+  resetRateSamples,
   setNativeHelpersDepsForTesting
 } from "../src/core/native/helpers.js";
 import * as linux from "../src/core/native/linux.js";
@@ -224,6 +225,7 @@ afterEach(() => {
   setGoSeekDepsForTesting();
   setMonitorDepsForTesting();
   resetCpuLoadSample();
+  resetRateSamples();
   mock.restoreAll();
 });
 
@@ -518,7 +520,7 @@ describe("Cross-OS: Linux native provider (14 functions)", () => {
         ].join("\n")
       }
     });
-    assert.deepEqual(await linux.getDiskIO(), { rIO: 320, wIO: 210, tIO: 530 });
+    assert.deepEqual(await linux.getDiskIO(), { rIO: 320, wIO: 210, tIO: 530, rIO_sec: null, wIO_sec: null });
 
     mockNativeFsAndExec({ files: {} });
     await assert.rejects(() => linux.getDiskIO(), /\/proc\/diskstats/);
@@ -535,7 +537,7 @@ describe("Cross-OS: Linux native provider (14 functions)", () => {
       }
     });
     assert.deepEqual(await linux.getNetworkStats(), [
-      { iface: "eth0", rx_bytes: 12345, tx_bytes: 67890 }
+      { iface: "eth0", rx_bytes: 12345, tx_bytes: 67890, rx_sec: null, tx_sec: null }
     ]);
 
     mockNativeFsAndExec({ files: {} });
@@ -729,8 +731,8 @@ describe("Cross-OS: macOS native provider (14 functions)", () => {
       }
     });
     assert.deepEqual(await macos.getNetworkStats(), [
-      { iface: "lo0", rx_bytes: 111111, tx_bytes: 222222 },
-      { iface: "en0", rx_bytes: 333333, tx_bytes: 444444 }
+      { iface: "lo0", rx_bytes: 111111, tx_bytes: 222222, rx_sec: null, tx_sec: null },
+      { iface: "en0", rx_bytes: 333333, tx_bytes: 444444, rx_sec: null, tx_sec: null }
     ]);
   });
 });
@@ -980,7 +982,7 @@ describe("Cross-OS: Windows native provider (14 functions)", () => {
       })
     });
     assert.deepEqual(await windows.getNetworkStats(), [
-      { iface: "Ethernet", rx_bytes: 5000, tx_bytes: 2500 }
+      { iface: "Ethernet", rx_bytes: 5000, tx_bytes: 2500, rx_sec: null, tx_sec: null }
     ]);
   });
 });

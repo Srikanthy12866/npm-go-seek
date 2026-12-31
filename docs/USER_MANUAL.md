@@ -1,6 +1,6 @@
 # Go-Seek User Manual
 
-**Package:** `go-seek` (`v1.1.0` · codename `black-cat`)  
+**Package:** `go-seek` (`v1.2.0` · codename `black-cat`)  
 **Works on:** Node.js ≥ 20, Electron, and Web Browsers (`go-seek/browser`)  
 **Extra packages needed:** **0** (zero runtime dependencies — everything uses built-in tools!)
 
@@ -177,8 +177,9 @@ Why envelopes are awesome: if **one** part is locked or missing (like a temperat
 
 - **10 default sections** (included when you call `getSnapshot()` with no options):
   `system`, `cpu`, `memory`, `motherboard`, `bios`, `gpu`, `disks`, `network`, `usb`, `pci`
-- **1 optional section** (only collected if you ask for it by name):
-  `software`
+- **4 optional sections** (only collected if you ask for them by name):
+  `software`, `battery`, `environment`, `processes`
+- **Privacy redaction:** Pass `redact: true` (or a `RedactOptions` object) to mask or hash serial numbers, MAC addresses, IP addresses, hostnames, and usernames automatically.
 
 ### Example
 
@@ -429,10 +430,10 @@ console.log(details.country);
 
 You can get a big network report using `getAdvancedNetworkInfo({ mode })`:
 
-- **`mode: "basic"`** (default — **9 sections**):  
-  `gateway`, `routes`, `dnsConfig`, `wifi`, `linkSpeeds`, `adapters`, `stats`, `connections`, `listeningPorts`
-- **`mode: "advanced"`** (**10 sections** — adds `firewall`, best-effort without prompting for admin password):  
-  all 9 basic sections **plus** `firewall`
+- **`mode: "basic"`** (default — **11 sections**):  
+  `gateway`, `routes`, `dnsConfig`, `wifi`, `linkSpeeds`, `adapters`, `stats`, `connections`, `listeningPorts`, `proxy`, `vpn`
+- **`mode: "advanced"`** (**12 sections** — adds `firewall`, best-effort without prompting for admin password):  
+  all 11 basic sections **plus** `firewall`
 
 ```js
 import { getAdvancedNetworkInfo } from "go-seek";
@@ -578,3 +579,19 @@ Follow these simple golden rules:
   The fastest allowed interval is **`500` ms** (twice per second) so Go-Seek doesn't slow down your computer.
 - **Why did `getSnapshot()` not include installed software?**  
   `"software"` is **opt-in** because listing all installed apps can be slow. Pass `sections: ["software"]` (or include it in your list) whenever you need it!
+
+---
+
+## New in v1.2.0: Extra Tools & CLI
+
+- **Battery & Power (`getBatteryInfo()`):** Check `hasBattery`, `isCharging`, `acConnected`, `percent`, `cycleCount`, and `healthPercent`.
+- **Environment Detection (`getEnvironmentInfo()`):** Detect Docker, Kubernetes, Podman, LXC, WSL 1/2, VM hypervisors, CI providers, admin/root elevation, shell, timezone, and locale.
+- **Processes (`getProcesses()`, `getTopProcesses({ sortBy, limit })`):** List running processes or grab the top CPU/memory consumers.
+- **Privacy Redaction (`redactSnapshot(data, options?)`):** Pure-JS helper (works in Node, Electron, and Browser) that masks or deterministically hashes (`hash: true`) serials, MACs, IPs, hostnames, and usernames.
+- **TLS Certificate Inspector (`getTlsCertificate({ host, port?, timeout? })`):** Inspect issuer, subject, SANs, `validFrom`, `validTo`, `daysRemaining`, `expired`, protocol, and cipher.
+- **TCP Latency & Jitter (`measureTcpLatency({ host, port, count?, timeout?, intervalMs? })`):** Computes `minMs`, `maxMs`, `avgMs`, `jitterMs`, and `lossPercent`.
+- **Proxy & VPN Detection (`getProxyConfig()`, `getVpnInterfaces()`):** Included standalone and inside `getAdvancedNetworkInfo()`.
+- **Monitor Threshold Alerts:** Pass `thresholds: { cpu, memory, temperature }` and `alertCooldownMs` to `startMonitoring()` / `createGoSeekMonitor()` to listen for `"alert"` events.
+- **Live Throughput & IOPS Rates:** `getNetworkStats()` adds `rx_sec`/`tx_sec` and `getDiskIO()` adds `rIO_sec`/`wIO_sec` on subsequent samples.
+- **Multi-Mount Filesystems:** Linux (`/proc/mounts`) and macOS (`df -kP`) now report all local `/dev/` mounts in `getDiskInfo()`.
+- **CLI (`npx go-seek`):** Run `npx go-seek snapshot --redact`, `npx go-seek metrics --watch`, `npx go-seek network --mode advanced`, `npx go-seek battery`, `npx go-seek env`, `npx go-seek processes --sort memory --limit 5`, `npx go-seek tls example.com`, or `npx go-seek check https://example.com`.

@@ -1,6 +1,6 @@
 # go-seek
 
-> **v1.1.0 (`black-cat`)** — Zero-dependency, cross-platform operating-system, hardware inventory, live metrics, and network diagnostics utilities for **Node.js**, **Electron**, and **browsers**.
+> **v1.2.0 (`black-cat`)** — Zero-dependency, cross-platform operating-system, hardware inventory, live metrics, and network diagnostics utilities for **Node.js**, **Electron**, and **browsers**.
 
 - **Zero runtime dependencies** — built on Node.js built-ins (`node:os`, `node:fs`, `node:dns`, `node:net`, `node:child_process`) and native OS interfaces (`/proc`, `/sys`, PowerShell/WMI, `sysctl`/`system_profiler`).
 - **Dual-target package exports** — full native host diagnostics in Node.js / Electron (`go-seek`) and a privacy-safe Web API subset for browsers (`go-seek/browser`).
@@ -27,11 +27,12 @@ npm install go-seek
 
 | Area | Key Exports / Methods | Runtime | Summary |
 | :--- | :--- | :--- | :--- |
-| **System & Hardware Collectors** | `getSystemInfo`, `getCpuInfo`, `getMemoryInfo`, `getMotherboardInfo`, `getBiosInfo`, `getGpuInfo`, `getDiskInfo`, `getNetworkInfo`, `getUsbDevices`, `getPciDevices`, `getInstalledSoftware` | Node.js / Electron (Win, Linux, macOS) | Reads host OS, CPU, RAM, firmware, GPU, storage, interface, USB, PCI, and installed package details. |
-| **Snapshots & Elevated Diagnostics** | `getSnapshot`, `getElevatedSnapshot`, `clearElevatedCache`, `ELEVATED_SECTIONS` | Node.js / Electron (Win, Linux, macOS) | Concurrent section collection with opt-in one-time OS elevation prompt (UAC / `pkexec` / `osascript`) and in-memory caching. |
-| **Live Metrics & Monitoring** | `getMetrics`, `startMonitoring`, `stopMonitoring`, `createGoSeekMonitor` | Node.js / Electron (Win, Linux, macOS) | One-shot metrics and periodic `EventEmitter` polling (min interval `500 ms`) emitting `started`, `metrics`, `error`, and `stopped`. |
-| **Network, DNS & Connectivity** | `getBasicNetworkInfo`, `getIpAddresses`, `lookupDns`, `getDnsRecords`, `reverseDnsLookup`, `checkTcpConnectivity`, `checkHttpConnectivity`, `getPublicIp`, `getPublicNetworkInfo`, `getAdvancedNetworkInfo` | Node.js / Electron (Win, Linux, macOS) | Local IPv4/IPv6 info, DNS & reverse DNS, TCP/HTTP/HTTPS probes, opt-in public IP/geo lookups, and advanced routing/Wi-Fi/socket/firewall diagnostics (client & standalone exports). |
-| **Browser Adapter** | `createBrowserGoSeek`, `BrowserGoSeek` (`go-seek/browser`) | Browser (FE) | Privacy-safe Web API hints (`system`, `cpu`, `memory`) without privileged host access. |
+| **System & Hardware Collectors** | `getSystemInfo`, `getCpuInfo`, `getMemoryInfo`, `getMotherboardInfo`, `getBiosInfo`, `getGpuInfo`, `getDiskInfo`, `getNetworkInfo`, `getUsbDevices`, `getPciDevices`, `getInstalledSoftware`, `getBatteryInfo`, `getEnvironmentInfo`, `getProcesses`, `getTopProcesses` | Node.js / Electron (Win, Linux, macOS) | Host OS, CPU, RAM, firmware, GPU, multi-mount storage, USB/PCI, battery/AC health, container/WSL/VM/CI environment, and top processes. |
+| **Snapshots & Privacy Redaction** | `getSnapshot`, `getElevatedSnapshot`, `clearElevatedCache`, `redactSnapshot`, `ELEVATED_SECTIONS` | Node.js / Electron (Win, Linux, macOS) · Redaction also in Browser | Concurrent section collection with opt-in OS elevation prompt, caching, and safe masking/hashing of IPs, MACs, serials, hostnames, and usernames. |
+| **Live Metrics, Rates & Alerts** | `getMetrics`, `startMonitoring`, `stopMonitoring`, `createGoSeekMonitor` | Node.js / Electron (Win, Linux, macOS) | One-shot metrics with `rx_sec`/`tx_sec` and `rIO_sec`/`wIO_sec` rates, plus periodic polling (min `500 ms`) with threshold `"alert"` events and cooldown. |
+| **Network, TLS, DNS & Connectivity** | `getBasicNetworkInfo`, `getIpAddresses`, `lookupDns`, `getDnsRecords`, `reverseDnsLookup`, `checkTcpConnectivity`, `checkHttpConnectivity`, `measureTcpLatency`, `getTlsCertificate`, `getProxyConfig`, `getVpnInterfaces`, `getPublicIp`, `getPublicNetworkInfo`, `getAdvancedNetworkInfo` | Node.js / Electron (Win, Linux, macOS) | Local IPv4/IPv6, DNS, TCP/HTTP/HTTPS probes, latency/jitter stats, TLS certificate inspector, proxy & VPN detection, opt-in public IP/geo, and routing/Wi-Fi/firewall diagnostics. |
+| **CLI (`npx go-seek`)** | `snapshot`, `metrics`, `network`, `battery`, `env`, `processes`, `tls`, `check` | Node.js >= 20 | Zero-dependency CLI supporting `--json`, `--redact`, `--watch`, `--sort`, `--limit`, and `--mode`. |
+| **Browser Adapter** | `createBrowserGoSeek`, `BrowserGoSeek`, `redactSnapshot` (`go-seek/browser`) | Browser (FE) | Privacy-safe Web API hints (`system`, `cpu`, `memory`) and snapshot redaction without privileged host access. |
 | **Structured Errors** | `createGoSeekError`, `GoSeekError`, `isGoSeekError` | Node.js / Electron | Typed errors preserving `instanceof` with codes such as `INVALID_INPUT`, `PERMISSION_DENIED`, `UNSUPPORTED_PLATFORM`, and `ELEVATED_COLLECTION_FAILED`. |
 
 ---
