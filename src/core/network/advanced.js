@@ -871,11 +871,31 @@ export function parseWindowsProxySettings(raw) {
   const bypass = typeof obj.ProxyOverride === "string" && obj.ProxyOverride.trim()
     ? obj.ProxyOverride.trim()
     : null;
+  let httpProxy = null;
+  let httpsProxy = null;
+  let socksProxy = null;
+  if (enabled && server) {
+    if (server.includes("=")) {
+      for (const part of server.split(";")) {
+        const eqIdx = part.indexOf("=");
+        if (eqIdx <= 0) continue;
+        const proto = part.slice(0, eqIdx).trim().toLowerCase();
+        const addr = part.slice(eqIdx + 1).trim();
+        if (!addr) continue;
+        if (proto === "http") httpProxy = addr;
+        else if (proto === "https") httpsProxy = addr;
+        else if (proto === "socks") socksProxy = addr;
+      }
+    } else {
+      httpProxy = server;
+      httpsProxy = server;
+    }
+  }
   return {
-    enabled: Boolean(enabled && server),
-    httpProxy: enabled ? server : null,
-    httpsProxy: enabled ? server : null,
-    socksProxy: null,
+    enabled: Boolean(enabled && (httpProxy || httpsProxy || socksProxy)),
+    httpProxy,
+    httpsProxy,
+    socksProxy,
     noProxy: bypass,
     source: "windows-registry"
   };
@@ -885,8 +905,7 @@ export function parseWindowsProxySettings(raw) {
  * Read active proxy configuration from environment variables, falling back to OS settings.
  */
 export async function getProxyConfig() {
-  const envHttp = process.env.HTTPS_PROXY ? null : (process.env.HTTP_PROXY || process.env.http_proxy || null);
-  const httpProxy = process.env.HTTP_PROXY || process.env.http_proxy || envHttp;
+  const httpProxy = process.env.HTTP_PROXY || process.env.http_proxy || null;
   const httpsProxy = process.env.HTTPS_PROXY || process.env.https_proxy || null;
   const socksProxy = process.env.ALL_PROXY || process.env.all_proxy || null;
   const noProxy = process.env.NO_PROXY || process.env.no_proxy || null;
@@ -916,7 +935,7 @@ export async function getProxyConfig() {
         "Get-ItemProperty -Path 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings' -ErrorAction SilentlyContinue | Select-Object ProxyEnable, ProxyServer, ProxyOverride"
       );
       const parsed = parseWindowsProxySettings(raw);
-      if (parsed.enabled) return parsed;
+      if (parsed.enabled) return { ...parsed, noProxy: parsed.noProxy ?? noProxy };
     } catch {
       // ignore
     }
@@ -945,6 +964,10 @@ export function detectVpnInterfaces(interfaces) {
     if (!entries || entries.length === 0) continue;
     if (!VPN_IFACE_PATTERN.test(name)) continue;
     const addresses = entries.filter((e) => !e.internal).map((e) => e.address);
+    if (addresses.length === 0) continue;
+    if (/^utun/i.test(name) && !addresses.some((addr) => !/^(fe80:|169\.254\.)/i.test(addr))) {
+      continue;
+    }
     let type = "tunnel";
     if (/^wg/i.test(name)) type = "wireguard";
     else if (/^tailscale/i.test(name)) type = "tailscale";

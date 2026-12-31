@@ -1,3 +1,4 @@
+import os from "node:os";
 import {
   enrichNetworkStatsWithRates,
   getCpuFromOs,
@@ -325,20 +326,25 @@ export function parseWindowsBattery(raw) {
       ? Number(item.EstimatedChargeRemaining)
       : null;
     const status = isCharging ? "charging" : (code === 2 ? "ac" : (code === 1 ? "discharging" : "unknown"));
+    const maxCapacity = item.FullChargeCapacity !== undefined && item.FullChargeCapacity !== null
+      ? Number(item.FullChargeCapacity)
+      : null;
+    const designCapacity = item.DesignCapacity !== undefined && item.DesignCapacity !== null
+      ? Number(item.DesignCapacity)
+      : null;
+    const healthPercent = maxCapacity !== null && designCapacity !== null && designCapacity > 0
+      ? Number(((maxCapacity / designCapacity) * 100).toFixed(2))
+      : null;
     return {
       name: String(item.Name ?? `Battery ${idx + 1}`),
       status,
       isCharging,
       percent: percent !== null && Number.isFinite(percent) ? percent : null,
       cycleCount: null,
-      maxCapacity: item.FullChargeCapacity !== undefined && item.FullChargeCapacity !== null
-        ? Number(item.FullChargeCapacity)
-        : null,
-      designCapacity: item.DesignCapacity !== undefined && item.DesignCapacity !== null
-        ? Number(item.DesignCapacity)
-        : null,
+      maxCapacity,
+      designCapacity,
       currentCapacity: null,
-      healthPercent: null,
+      healthPercent,
       voltage: item.DesignVoltage !== undefined && item.DesignVoltage !== null
         ? Number((Number(item.DesignVoltage) / 1000).toFixed(3))
         : null,
@@ -357,7 +363,7 @@ export function parseWindowsBattery(raw) {
     percent: primary.percent,
     status: primary.status,
     cycleCount: null,
-    healthPercent: null,
+    healthPercent: primary.healthPercent,
     batteries
   };
 }
@@ -372,19 +378,26 @@ export async function getBatteryInfo() {
 /**
  * Parse Windows `Get-Process` JSON payload into normalized process records.
  * @param {unknown} raw
+ * @param {number} [totalMemBytes]
  */
-export function parseWindowsProcesses(raw) {
+export function parseWindowsProcesses(raw, totalMemBytes = os.totalmem()) {
   const list = toArray(/** @type {Record<string, unknown> | Record<string, unknown>[] | null} */ (raw));
-  return list.map((item) => ({
-    pid: Number(item.Id ?? 0),
-    ppid: 0,
-    cpuPercent: Number(item.CPU ?? 0),
-    memPercent: 0,
-    memoryBytes: Number(item.WorkingSet64 ?? 0),
-    state: "running",
-    user: "",
-    name: String(item.ProcessName ?? "")
-  }));
+  return list.map((item) => {
+    const memoryBytes = Number(item.WorkingSet64 ?? 0);
+    const memPercent = totalMemBytes > 0 && Number.isFinite(memoryBytes)
+      ? Number(((memoryBytes / totalMemBytes) * 100).toFixed(2))
+      : 0;
+    return {
+      pid: Number(item.Id ?? 0),
+      ppid: 0,
+      cpuPercent: Number(item.CPU ?? 0),
+      memPercent,
+      memoryBytes,
+      state: "running",
+      user: "",
+      name: String(item.ProcessName ?? "")
+    };
+  });
 }
 
 export async function getProcesses() {

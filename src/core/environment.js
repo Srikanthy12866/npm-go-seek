@@ -94,9 +94,9 @@ export function detectEnvironmentFromSignals(signals) {
   if (dmiText.includes("vmware")) hypervisor = "vmware";
   else if (dmiText.includes("virtualbox") || dmiText.includes("innotek")) hypervisor = "virtualbox";
   else if (dmiText.includes("amazon ec2") || dmiText.includes("aws")) hypervisor = "aws";
-  else if (dmiText.includes("google compute engine") || dmiText.includes("google")) hypervisor = "gcp";
+  else if (dmiText.includes("google compute engine")) hypervisor = "gcp";
+  else if (dmiText.includes("azure") || (dmiText.includes("microsoft corporation") && dmiText.includes("azure"))) hypervisor = "azure";
   else if (dmiText.includes("hyper-v") || dmiText.includes("virtual machine")) hypervisor = "hyper-v";
-  else if (dmiText.includes("microsoft corporation") && dmiText.includes("azure")) hypervisor = "azure";
   else if (dmiText.includes("parallels")) hypervisor = "parallels";
   else if (dmiText.includes("xen")) hypervisor = "xen";
   else if (dmiText.includes("kvm")) hypervisor = "kvm";

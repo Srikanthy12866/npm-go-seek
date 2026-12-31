@@ -175,7 +175,7 @@ export async function runCli(argv, io = {}) {
       }
 
       case "network": {
-        const mode = values.mode === "advanced" ? "advanced" : "basic";
+        const mode = /** @type {any} */ (values.mode);
         const report = await getAdvancedNetworkInfo({ mode });
         writeJson(stdout, maybeRedact(report));
         return 0;
@@ -194,7 +194,7 @@ export async function runCli(argv, io = {}) {
       }
 
       case "processes": {
-        const sortBy = values.sort === "memory" ? "memory" : "cpu";
+        const sortBy = /** @type {any} */ (values.sort);
         const limit = Number(values.limit);
         const list = await getTopProcesses({ sortBy, limit });
         writeJson(stdout, maybeRedact(list));
@@ -225,18 +225,32 @@ export async function runCli(argv, io = {}) {
         const timeout = Number(values.timeout);
         if (/^https?:\/\//i.test(target)) {
           const res = await checkHttpConnectivity({ url: target, timeout });
-          writeJson(stdout, res);
+          writeJson(stdout, maybeRedact(res));
           return res.connected ? 0 : 1;
         }
-        const lastColon = target.lastIndexOf(":");
-        if (lastColon <= 0) {
-          stderr.write("Error: Expected an http(s) URL or host:port target.\n");
-          return 1;
+        /** @type {string} */
+        let host;
+        /** @type {number} */
+        let port;
+        if (target.startsWith("[")) {
+          const match = target.match(/^\[([^\]]+)\]:(\d+)$/);
+          if (!match) {
+            stderr.write("Error: Expected an http(s) URL, host:port, or [ipv6]:port target.\n");
+            return 1;
+          }
+          host = match[1];
+          port = Number(match[2]);
+        } else {
+          if ((target.match(/:/g)?.length ?? 0) !== 1) {
+            stderr.write("Error: Expected an http(s) URL, host:port, or [ipv6]:port target.\n");
+            return 1;
+          }
+          const idx = target.indexOf(":");
+          host = target.slice(0, idx);
+          port = Number(target.slice(idx + 1));
         }
-        const host = target.slice(0, lastColon).replace(/^\[|\]$/g, "");
-        const port = Number(target.slice(lastColon + 1));
         const res = await checkTcpConnectivity({ host, port, timeout });
-        writeJson(stdout, res);
+        writeJson(stdout, maybeRedact(res));
         return res.connected ? 0 : 1;
       }
 

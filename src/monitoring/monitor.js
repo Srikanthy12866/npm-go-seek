@@ -96,8 +96,12 @@ export function setMonitorDepsForTesting(overrides) {
       if (metrics.memory?.available) {
         const total = metrics.memory.data?.total;
         const used = metrics.memory.data?.used;
-        const memPercent = typeof total === "number" && total > 0 && typeof used === "number"
-          ? (used / total) * 100
+        const available = metrics.memory.data?.available;
+        const effectiveUsed = typeof total === "number" && typeof available === "number"
+          ? Math.max(0, total - available)
+          : used;
+        const memPercent = typeof total === "number" && total > 0 && typeof effectiveUsed === "number"
+          ? (effectiveUsed / total) * 100
           : undefined;
         checkThreshold("memory", memPercent, thresholds.memory);
       }

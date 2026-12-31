@@ -94,6 +94,8 @@ describe("v1.2.0 — Battery & Power parsers", () => {
     assert.equal(info.isCharging, true);
     assert.equal(info.acConnected, true);
     assert.equal(info.percent, 62);
+    assert.equal(info.healthPercent, 92.31);
+    assert.equal(info.batteries[0].healthPercent, 92.31);
     assert.equal(info.batteries[0].voltage, 11.4);
   });
 });
@@ -121,17 +123,18 @@ describe("v1.2.0 — Processes & top consumers", () => {
       name: "node"
     });
 
-    const win = parseWindowsProcesses([{ Id: 42, ProcessName: "Code", CPU: 12.3, WorkingSet64: 500000 }]);
+    const win = parseWindowsProcesses([{ Id: 42, ProcessName: "Code", CPU: 12.3, WorkingSet64: 500000 }], 10_000_000);
     assert.deepEqual(win[0], {
       pid: 42,
       ppid: 0,
       cpuPercent: 12.3,
-      memPercent: 0,
+      memPercent: 5,
       memoryBytes: 500000,
       state: "running",
       user: "",
       name: "Code"
     });
+    assert.equal(parseWindowsProcesses([{ Id: 42, ProcessName: "Code", WorkingSet64: 500000 }], 0)[0].memPercent, 0);
   });
 
   it("sorts and limits top processes and validates options", async () => {
@@ -189,6 +192,20 @@ describe("v1.2.0 — Environment, container, WSL & VM detection", () => {
     });
     assert.equal(vm.isVm, true);
     assert.equal(vm.hypervisor, "vmware");
+
+    const azure = detectEnvironmentFromSignals({
+      platform: "linux",
+      dmiText: "Microsoft Corporation Virtual Machine Azure"
+    });
+    assert.equal(azure.isVm, true);
+    assert.equal(azure.hypervisor, "azure");
+
+    const chromebook = detectEnvironmentFromSignals({
+      platform: "linux",
+      dmiText: "Google Eve Chromebook"
+    });
+    assert.equal(chromebook.isVm, false);
+    assert.equal(chromebook.hypervisor, null);
   });
 
   it("collects live environment info cleanly", async () => {
@@ -231,6 +248,31 @@ describe("v1.2.0 — Privacy redaction", () => {
     assert.match(hashed1.ip, /^\[REDACTED:[0-9a-f]{16}\]$/);
     assert.equal(hashed1.ip, hashed2.ip);
     assert.notEqual(hashed1.ip, hashed3.ip);
+
+    const customHashed = redactSnapshot({ mac: "aa:bb:cc:dd:ee:ff" }, { replacement: "MASKED", hash: true });
+    assert.match(customHashed.mac, /^MASKED:[0-9a-f]{16}$/);
+
+    const pubIp = redactSnapshot({
+      ipv4: { available: true, data: "203.0.113.10" },
+      ipv6: { available: true, data: "2001:db8::1" }
+    });
+    assert.equal(pubIp.ipv4.data, "[REDACTED]");
+    assert.equal(pubIp.ipv6.data, "[REDACTED]");
+
+    const vpnRedacted = redactSnapshot({
+      active: true,
+      interfaces: [{ name: "tun0", addresses: ["10.8.0.2"], type: "openvpn/tun" }]
+    });
+    assert.deepEqual(vpnRedacted.interfaces[0].addresses, ["[REDACTED]"]);
+
+    const dmiRedacted = redactSnapshot({
+      motherboard: { available: true, data: { board_serial: "SN123", product_uuid: "UUID-999", board_asset_tag: "TAG" } },
+      host: "secret.internal"
+    });
+    assert.equal(dmiRedacted.motherboard.data.board_serial, "[REDACTED]");
+    assert.equal(dmiRedacted.motherboard.data.product_uuid, "[REDACTED]");
+    assert.equal(dmiRedacted.motherboard.data.board_asset_tag, "[REDACTED]");
+    assert.equal(dmiRedacted.host, "[REDACTED]");
   });
 
   it("supports redaction option on browser getSnapshot()", async () => {
@@ -270,9 +312,19 @@ describe("v1.2.0 — TLS certificate normalization & validation", () => {
     assert.ok((expired.daysRemaining ?? 0) < 0);
   });
 
-  it("validates getTlsCertificate inputs", async () => {
+  it("validates getTlsCertificate inputs and skips SNI for IP literals", async () => {
     await assert.rejects(() => getTlsCertificate({ host: "" }), { code: "INVALID_INPUT" });
     await assert.rejects(() => getTlsCertificate({ host: "example.com", port: 99999 }), { code: "INVALID_INPUT" });
+
+    // Must attempt connection rather than throwing ERR_INVALID_ARG_VALUE for IP SNI
+    await assert.rejects(
+      () => getTlsCertificate({ host: "127.0.0.1", port: 1, timeout: 300 }),
+      (err) => {
+        const msg = err instanceof Error ? err.message : String(err);
+        assert.ok(!msg.includes("ServerName") && !msg.includes("IP address"), `unexpected SNI error: ${msg}`);
+        return true;
+      }
+    );
   });
 });
 
@@ -321,6 +373,26 @@ describe("v1.2.0 — Monitor threshold alerts", () => {
     await flushMicrotasks();
     assert.equal(alerts.mock.callCount(), 6); // fires again after cooldown
 
+    monitor.dispose();
+  });
+
+  it("uses total - available for memory threshold alerts so reclaimable cache does not false-alert", async () => {
+    setMonitorDepsForTesting({
+      collectMetrics: /** @type {any} */ (async () => ({
+        memory: { available: true, data: { total: 1000, used: 900, available: 600 } }
+      }))
+    });
+
+    const monitor = createGoSeekMonitor({
+      interval: 1000,
+      thresholds: { memory: 80 }
+    });
+    const alerts = mock.fn();
+    monitor.on("alert", alerts);
+    monitor.start();
+
+    await flushMicrotasks();
+    assert.equal(alerts.mock.callCount(), 0); // effective usage is 40%, not 90%
     monitor.dispose();
   });
 });
@@ -397,6 +469,15 @@ describe("v1.2.0 — TCP latency/jitter, proxy, VPN & multi-mount filesystems", 
     assert.equal(winProxy.httpProxy, "proxy.corp:3128");
     assert.equal(winProxy.noProxy, "localhost");
 
+    const winMultiProxy = parseWindowsProxySettings({
+      ProxyEnable: 1,
+      ProxyServer: "http=127.0.0.1:8080;https=127.0.0.1:8443;socks=127.0.0.1:1080"
+    });
+    assert.equal(winMultiProxy.enabled, true);
+    assert.equal(winMultiProxy.httpProxy, "127.0.0.1:8080");
+    assert.equal(winMultiProxy.httpsProxy, "127.0.0.1:8443");
+    assert.equal(winMultiProxy.socksProxy, "127.0.0.1:1080");
+
     process.env.HTTPS_PROXY = "http://proxy.example:8443";
     const envProxy = await getProxyConfig();
     assert.equal(envProxy.enabled, true);
@@ -405,11 +486,14 @@ describe("v1.2.0 — TCP latency/jitter, proxy, VPN & multi-mount filesystems", 
 
     const vpn = detectVpnInterfaces({
       lo: [{ address: "127.0.0.1", netmask: "255.0.0.0", family: "IPv4", mac: "00:00:00:00:00:00", internal: true, cidr: "127.0.0.1/8" }],
+      tun9: [{ address: "10.0.0.1", netmask: "255.0.0.0", family: "IPv4", mac: "00:00:00:00:00:00", internal: true, cidr: "10.0.0.1/8" }],
+      utun0: [{ address: "fe80::1", netmask: "ffff:ffff:ffff:ffff::", family: "IPv6", mac: "00:00:00:00:00:00", internal: false, scopeid: 1, cidr: "fe80::1/64" }],
+      utun3: [{ address: "100.64.0.1", netmask: "255.255.255.0", family: "IPv4", mac: "00:00:00:00:00:00", internal: false, cidr: "100.64.0.1/24" }],
       wg0: [{ address: "10.8.0.2", netmask: "255.255.255.0", family: "IPv4", mac: "00:00:00:00:00:00", internal: false, cidr: "10.8.0.2/24" }]
     });
     assert.equal(vpn.active, true);
-    assert.equal(vpn.interfaces[0].name, "wg0");
-    assert.equal(vpn.interfaces[0].type, "wireguard");
+    assert.deepEqual(vpn.interfaces.map((i) => i.name), ["utun3", "wg0"]);
+    assert.equal(vpn.interfaces[1].type, "wireguard");
   });
 
   it("parses multi-mount filesystems on Linux and macOS", () => {
@@ -467,5 +551,21 @@ describe("v1.2.0 — Zero-dependency CLI", () => {
     const bad = createBuffers();
     assert.equal(await runCli(["not-a-command"], bad.io), 1);
     assert.ok(bad.getErr().includes("Unknown command"));
+
+    const badMode = createBuffers();
+    assert.equal(await runCli(["network", "--mode", "invalid"], badMode.io), 1);
+    assert.ok(badMode.getErr().includes("mode"));
+
+    const badSort = createBuffers();
+    assert.equal(await runCli(["processes", "--sort", "invalid"], badSort.io), 1);
+    assert.ok(badSort.getErr().includes("sortBy"));
+
+    const badIpv6 = createBuffers();
+    assert.equal(await runCli(["check", "2001:db8::1"], badIpv6.io), 1);
+    assert.ok(badIpv6.getErr().includes("[ipv6]:port"));
+
+    const redactedCheck = createBuffers();
+    assert.equal(await runCli(["check", "127.0.0.1:1", "--timeout", "500", "--redact"], redactedCheck.io), 1);
+    assert.equal(JSON.parse(redactedCheck.getOut()).host, "[REDACTED]");
   });
 });

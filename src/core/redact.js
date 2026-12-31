@@ -34,13 +34,14 @@ const IP_KEYS = new Set([
   "ipv4",
   "ipv6",
   "address",
+  "addresses",
   "localaddress",
   "remoteaddress",
   "gateway",
   "cidr"
 ]);
 
-const HOSTNAME_KEYS = new Set(["hostname", "fqdn", "csname"]);
+const HOSTNAME_KEYS = new Set(["host", "hostname", "fqdn", "csname"]);
 
 const USER_KEYS = new Set(["user", "username"]);
 
@@ -69,7 +70,11 @@ function fnv1a64Hex(input) {
  */
 function formatRedacted(value, replacement, hash) {
   if (hash) {
-    return `${replacement.replace(/\]$/, "")}:${fnv1a64Hex(value)}]`;
+    const digest = fnv1a64Hex(value);
+    if (replacement.startsWith("[") && replacement.endsWith("]")) {
+      return `${replacement.slice(0, -1)}:${digest}]`;
+    }
+    return `${replacement}:${digest}`;
   }
   return replacement;
 }
@@ -88,8 +93,8 @@ function formatRedacted(value, replacement, hash) {
  * @returns {boolean}
  */
 function shouldRedactKey(key, cfg) {
-  const normalized = key.toLowerCase();
-  if (cfg.customFields.has(normalized)) return true;
+  const normalized = key.toLowerCase().replaceAll("_", "");
+  if (cfg.customFields.has(key.toLowerCase()) || cfg.customFields.has(normalized)) return true;
   if (cfg.redactSerials && SERIAL_KEYS.has(normalized)) return true;
   if (cfg.redactMacs && MAC_KEYS.has(normalized)) return true;
   if (cfg.redactIps && IP_KEYS.has(normalized)) return true;
@@ -167,8 +172,13 @@ export function redactSnapshot(value, options = {}) {
 
       /** @type {Record<string, unknown>} */
       const out = {};
+      const redactEnvelopeData = key !== null && shouldRedactKey(key, cfg) && "available" in node;
       for (const [entryKey, entryVal] of Object.entries(node)) {
-        out[entryKey] = visit(entryVal, entryKey);
+        if (redactEnvelopeData && entryKey === "data" && typeof entryVal === "string" && entryVal.trim().length > 0) {
+          out[entryKey] = formatRedacted(entryVal, replacement, hash);
+        } else {
+          out[entryKey] = visit(entryVal, entryKey);
+        }
       }
       return out;
     } finally {

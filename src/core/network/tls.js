@@ -1,3 +1,4 @@
+import { isIP } from "node:net";
 import tls from "node:tls";
 import { assertNonEmptyString, assertValidPort, assertValidTimeout } from "./validation.js";
 
@@ -78,7 +79,7 @@ export async function getTlsCertificate(options) {
   const timeoutMs = assertValidTimeout(options.timeout, 5000);
   const servername = options.servername !== undefined
     ? assertNonEmptyString(options.servername, "servername")
-    : host;
+    : (isIP(host) === 0 ? host : undefined);
   const rejectUnauthorized = Boolean(options.rejectUnauthorized ?? false);
 
   return new Promise((resolve, reject) => {
@@ -86,7 +87,7 @@ export async function getTlsCertificate(options) {
     const socket = tls.connect({
       host,
       port,
-      servername,
+      ...(servername !== undefined ? { servername } : {}),
       rejectUnauthorized
     });
 
