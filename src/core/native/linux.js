@@ -48,6 +48,9 @@ async function readDmi(name) {
   return val ? val.trim() : "";
 }
 
+/**
+ * Collect Linux OS metadata from `node:os` enriched with `/etc/os-release`.
+ */
 export async function getSystemInfo() {
   const base = getSystemFromOs();
   const osRelease = await readText("/etc/os-release");
@@ -61,6 +64,9 @@ export async function getSystemInfo() {
   };
 }
 
+/**
+ * Collect Linux CPU details from `node:os` enriched with `/proc/cpuinfo`.
+ */
 export async function getCpuInfo() {
   const base = getCpuFromOs();
   const cpuinfo = await readText("/proc/cpuinfo");
@@ -97,6 +103,9 @@ export async function getCpuInfo() {
   };
 }
 
+/**
+ * Collect Linux memory and swap usage from `/proc/meminfo` (falling back to `node:os`).
+ */
 export async function getMemoryInfo() {
   const base = getMemoryFromOs();
   const meminfo = await readText("/proc/meminfo");
@@ -132,6 +141,9 @@ export async function getMemoryInfo() {
   };
 }
 
+/**
+ * Collect baseboard vendor, model, version, serial, and asset tag from DMI sysfs.
+ */
 export async function getMotherboardInfo() {
   const [manufacturer, model, version, serial, assetTag] = await Promise.all([
     readDmi("board_vendor"),
@@ -143,6 +155,9 @@ export async function getMotherboardInfo() {
   return { manufacturer, model, version, serial, assetTag };
 }
 
+/**
+ * Collect BIOS/UEFI vendor, version, release date, and revision from DMI sysfs.
+ */
 export async function getBiosInfo() {
   const [vendor, version, releaseDate, revision] = await Promise.all([
     readDmi("bios_vendor"),
@@ -153,6 +168,9 @@ export async function getBiosInfo() {
   return { vendor, version, releaseDate, revision, serial: "" };
 }
 
+/**
+ * Enumerate PCI/PCIe devices via `lspci -mm`, falling back to `/sys/bus/pci/devices`.
+ */
 export async function getPciDevices() {
   try {
     const out = await runCommand("lspci", ["-mm"]);
@@ -190,6 +208,9 @@ export async function getPciDevices() {
   }
 }
 
+/**
+ * Identify GPU controllers by filtering PCI VGA/3D/display devices.
+ */
 export async function getGpuInfo() {
   const pci = await getPciDevices();
   const controllers = pci
@@ -270,6 +291,9 @@ export function parseLinuxMounts(text) {
   return mounts;
 }
 
+/**
+ * Collect physical disks (`lsblk` or `/sys/block`) and mounted filesystem usage (`/proc/mounts` + `statfs`).
+ */
 export async function getDiskInfo() {
   /** @type {Array<Record<string, unknown>>} */
   let layout = [];
@@ -336,10 +360,16 @@ export async function getDiskInfo() {
   return { layout, filesystems };
 }
 
+/**
+ * Collect local network interfaces via `node:os`.
+ */
 export async function getNetworkInfo() {
   return getNetworkInterfacesFromOs();
 }
 
+/**
+ * Enumerate connected USB devices via `lsusb`, falling back to `/sys/bus/usb/devices`.
+ */
 export async function getUsbDevices() {
   try {
     const out = await runCommand("lsusb", []);
@@ -376,12 +406,18 @@ export async function getUsbDevices() {
   }
 }
 
+/**
+ * Parse installed Debian/Ubuntu packages from `/var/lib/dpkg/status`.
+ */
 export async function getInstalledSoftware() {
   const raw = await readText("/var/lib/dpkg/status");
   if (raw) return parseDpkgStatus(raw);
   throw new Error("No supported package database found (/var/lib/dpkg/status).");
 }
 
+/**
+ * Read CPU thermal readings in Celsius from `/sys/class/thermal` or `/sys/class/hwmon`.
+ */
 export async function getCpuTemperature() {
   /** @type {number[]} */
   const temps = [];
@@ -412,6 +448,9 @@ export async function getCpuTemperature() {
   return { main: temps[0], cores: temps, max: Math.max(...temps) };
 }
 
+/**
+ * Sum whole-disk read/write I/O counters from `/proc/diskstats` and attach per-second rates.
+ */
 export async function getDiskIO() {
   const raw = await readText("/proc/diskstats");
   if (!raw) throw new Error("/proc/diskstats is unavailable.");
@@ -428,6 +467,9 @@ export async function getDiskIO() {
   return enrichDiskIOWithRates({ rIO, wIO, tIO: rIO + wIO });
 }
 
+/**
+ * Parse per-interface rx/tx byte counters from `/proc/net/dev` and attach per-second rates.
+ */
 export async function getNetworkStats() {
   const raw = await readText("/proc/net/dev");
   if (!raw) throw new Error("/proc/net/dev is unavailable.");
@@ -524,6 +566,9 @@ export function parseLinuxBatteryEntries(entries) {
   };
 }
 
+/**
+ * Collect battery and AC adapter status from `/sys/class/power_supply`.
+ */
 export async function getBatteryInfo() {
   const base = "/sys/class/power_supply";
   const names = await readDir(base).catch(() => []);
@@ -561,6 +606,9 @@ export async function getBatteryInfo() {
   return parseLinuxBatteryEntries(entries);
 }
 
+/**
+ * List running processes on Linux via `ps`.
+ */
 export async function getProcesses() {
   const out = await runCommand("ps", ["-eo", "pid=,ppid=,pcpu=,pmem=,rss=,stat=,user=,comm="]);
   return parsePsProcesses(out);

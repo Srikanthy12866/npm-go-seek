@@ -38,9 +38,6 @@ jobs:
       - name: Run tests
         run: npm test
 
-      - name: Build package
-        run: npm run build
-
       - name: Check if version is already published on npm
         id: check
         run: |

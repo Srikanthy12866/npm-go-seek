@@ -7,6 +7,9 @@ export { redactSnapshot };
  * they cannot provide unrestricted motherboard, BIOS, USB, PCI or disk inventory.
  */
 export function createBrowserGoSeek() {
+  /**
+   * Return the limited capabilities supported in standard browser runtimes.
+   */
   async function getCapabilities() {
     const nav = /** @type {(Navigator & { userAgentData?: { platform?: string }, deviceMemory?: number }) | undefined} */ (
       globalThis.navigator
@@ -55,16 +58,25 @@ export function createBrowserGoSeek() {
     return snapshot;
   }
 
+  /**
+   * Return basic browser OS/platform hints (`{ platform, userAgent }`).
+   */
   async function getSystemInfo() {
     const snapshot = await getSnapshot();
     return snapshot.system.data;
   }
 
+  /**
+   * Return logical CPU core count exposed by `navigator.hardwareConcurrency`.
+   */
   async function getCpuInfo() {
     const snapshot = await getSnapshot();
     return snapshot.cpu.data;
   }
 
+  /**
+   * Return browser metadata explaining that detailed host metrics are unavailable.
+   */
   async function getMetrics() {
     return {
       metadata: { runtime: "browser", collectedAt: new Date().toISOString() },
@@ -72,6 +84,9 @@ export function createBrowserGoSeek() {
     };
   }
 
+  /**
+   * No-op lifecycle cleanup to match the Node.js GoSeek client interface.
+   */
   function dispose() {}
 
   return {
@@ -93,6 +108,9 @@ export function BrowserGoSeek() {
   return createBrowserGoSeek();
 }
 
+/**
+ * Create a browser-safe Go-Seek client instance (alias for `createBrowserGoSeek`).
+ */
 export function createGoSeek() {
   return createBrowserGoSeek();
 }

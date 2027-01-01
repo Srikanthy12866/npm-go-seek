@@ -114,6 +114,10 @@ export async function collectSnapshot({ sections = AVAILABLE_SECTIONS, redact = 
   return payload;
 }
 
+/**
+ * Collect current live metrics (CPU load, memory, frequency, temperature, disk I/O, network stats)
+ * concurrently, wrapping each in an `{ available, data }` or `{ available: false, error }` envelope.
+ */
 export async function collectMetrics() {
   /** @type {Record<string, () => Promise<unknown>>} */
   const tasks = {
@@ -143,6 +147,10 @@ export async function collectMetrics() {
   };
 }
 
+/**
+ * Return runtime, platform, architecture, supported sections, optional sections,
+ * metric keys, and elevated snapshot availability for the current host.
+ */
 export async function getCapabilities() {
   return {
     runtime: process.versions?.electron ? "electron" : "node",

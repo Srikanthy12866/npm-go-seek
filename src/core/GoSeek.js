@@ -7,6 +7,19 @@ import {
 } from "./collector.js";
 import { redactSnapshot } from "./redact.js";
 import { collectElevatedSnapshot, ELEVATED_SECTIONS } from "./elevated.js";
+import { runHealthCheck, doctor } from "./doctor.js";
+import { getServices } from "./services.js";
+import { getRuntimeVersions } from "./runtimes.js";
+import { diffSnapshots } from "./diff.js";
+import { getAudioAndDisplays, getMonitors } from "./peripherals.js";
+import { exportReport } from "./report.js";
+import {
+  getDetailedProcesses,
+  getRunningApplications,
+  getBackgroundProcesses,
+  detectProcessChanges,
+  createProcessMonitor
+} from "./processes.js";
 
 const defaultDeps = { collectElevatedSnapshot };
 let deps = { ...defaultDeps };
@@ -55,19 +68,32 @@ import {
 export function createGoSeek() {
   /** @type {Set<ReturnType<typeof createGoSeekMonitor>>} */
   const monitors = new Set();
+  /** @type {Set<ReturnType<typeof createProcessMonitor>>} */
+  const processMonitors = new Set();
   /** @type {Map<string, Awaited<ReturnType<typeof collectElevatedSnapshot>>>} */
   const elevatedCache = new Map();
   let disposed = false;
 
+  /**
+   * Guard client methods so calls fail fast after `dispose()`.
+   */
   function assertActive() {
     if (disposed) throw new Error("This GoSeek instance has been disposed.");
   }
 
+  /**
+   * Stop and clear all active metric and process monitors owned by this client.
+   */
   function stopMonitoring() {
     for (const monitor of monitors) monitor.stop();
     monitors.clear();
+    for (const pm of processMonitors) pm.stop();
+    processMonitors.clear();
   }
 
+  /**
+   * Stop active monitors, clear the elevated snapshot cache, and permanently dispose this client.
+   */
   function dispose() {
     if (disposed) return;
     stopMonitoring();
@@ -186,18 +212,137 @@ export function createGoSeek() {
       return result;
     },
 
+    /**
+     * Clear cached elevated snapshot results held in memory by this client.
+     */
     clearElevatedCache() {
       elevatedCache.clear();
     },
 
+    /**
+     * Collect current live system metrics concurrently.
+     */
     async getMetrics() {
       assertActive();
       return collectMetrics();
     },
 
+    /**
+     * Return host runtime, platform, supported sections, and capability metadata.
+     */
     async getCapabilities() {
       assertActive();
       return getCapabilities();
+    },
+
+    /** @param {Parameters<typeof runHealthCheck>[0]} [options] */
+    async runHealthCheck(options) {
+      assertActive();
+      return runHealthCheck(options);
+    },
+
+    /** @param {Parameters<typeof doctor>[0]} [options] */
+    async doctor(options) {
+      assertActive();
+      return doctor(options);
+    },
+
+    /** @param {Parameters<typeof getServices>[0]} [options] */
+    async getServices(options) {
+      assertActive();
+      return getServices(options);
+    },
+
+    /** @param {Parameters<typeof getRuntimeVersions>[0]} [options] */
+    async getRuntimeVersions(options) {
+      assertActive();
+      return getRuntimeVersions(options);
+    },
+
+    /**
+     * @param {Record<string, unknown>} before
+     * @param {Record<string, unknown>} after
+     * @param {Parameters<typeof diffSnapshots>[2]} [options]
+     */
+    diffSnapshots(before, after, options) {
+      assertActive();
+      return diffSnapshots(before, after, options);
+    },
+
+    /**
+     * Collect connected displays and audio input/output devices.
+     */
+    async getAudioAndDisplays() {
+      assertActive();
+      return getAudioAndDisplays();
+    },
+
+    /**
+     * Collect connected monitor/display entries and their count.
+     */
+    async getMonitors() {
+      assertActive();
+      return getMonitors();
+    },
+
+    /**
+     * Collect detailed running processes with executable path, args, start time, cwd, and filters.
+     * @param {Parameters<typeof getDetailedProcesses>[0]} [options]
+     */
+    async getDetailedProcesses(options) {
+      assertActive();
+      return getDetailedProcesses(options);
+    },
+
+    /**
+     * Retrieve user-facing running applications only.
+     * @param {Parameters<typeof getRunningApplications>[0]} [options]
+     */
+    async getRunningApplications(options) {
+      assertActive();
+      return getRunningApplications(options);
+    },
+
+    /**
+     * Retrieve background processes, services, and daemons only.
+     * @param {Parameters<typeof getBackgroundProcesses>[0]} [options]
+     */
+    async getBackgroundProcesses(options) {
+      assertActive();
+      return getBackgroundProcesses(options);
+    },
+
+    /**
+     * Detect started, stopped, and status-changed processes between two snapshots.
+     * @param {Array<Record<string, unknown>>} before
+     * @param {Array<Record<string, unknown>>} after
+     */
+    detectProcessChanges(before, after) {
+      assertActive();
+      return detectProcessChanges(before, after);
+    },
+
+    /**
+     * Start polling running processes and emitting `processes` and `changes` events.
+     * @param {Parameters<typeof createProcessMonitor>[0]} [options]
+     */
+    startProcessMonitoring(options = {}) {
+      assertActive();
+      const pm = createProcessMonitor(options);
+      processMonitors.add(pm);
+      pm.on("stopped", () => processMonitors.delete(pm));
+      pm.start();
+      return pm;
+    },
+
+    /**
+     * Export any snapshot or diagnostic object to Markdown, HTML, CSV, or JSON.
+     * @param {Record<string, unknown>} snapshot
+     * @param {Parameters<typeof exportReport>[1]} [options]
+     */
+    exportReport(snapshot, options) {
+      assertActive();
+      return exportReport(snapshot, options);
     },
 
     /** @param {Parameters<typeof createGoSeekMonitor>[0]} [options] */

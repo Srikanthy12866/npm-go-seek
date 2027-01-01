@@ -35,8 +35,5 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: ${{ matrix.node }}
-          cache: npm
 
-      - run: npm ci
       - run: npm test
-      - run: npm run build

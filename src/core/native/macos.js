@@ -19,6 +19,9 @@ async function profiler(dataType) {
   return /** @type {Record<string, unknown>} */ (JSON.parse(out));
 }
 
+/**
+ * Collect macOS version details from `sw_vers` over `node:os` defaults.
+ */
 export async function getSystemInfo() {
   const base = getSystemFromOs();
   try {
@@ -38,6 +41,9 @@ export async function getSystemInfo() {
   }
 }
 
+/**
+ * Collect macOS CPU brand and core counts via `sysctl`.
+ */
 export async function getCpuInfo() {
   const base = getCpuFromOs();
   try {
@@ -55,10 +61,16 @@ export async function getCpuInfo() {
   }
 }
 
+/**
+ * Collect macOS memory statistics via `node:os`.
+ */
 export async function getMemoryInfo() {
   return getMemoryFromOs();
 }
 
+/**
+ * Collect Mac model/hardware identifiers from `system_profiler SPHardwareDataType`.
+ */
 export async function getMotherboardInfo() {
   const data = await profiler("SPHardwareDataType");
   const hw = /** @type {Array<Record<string, unknown>>} */ (data.SPHardwareDataType ?? [])[0] ?? {};
@@ -71,6 +83,9 @@ export async function getMotherboardInfo() {
   };
 }
 
+/**
+ * Collect Boot ROM / system firmware version from `system_profiler SPHardwareDataType`.
+ */
 export async function getBiosInfo() {
   const data = await profiler("SPHardwareDataType");
   const hw = /** @type {Array<Record<string, unknown>>} */ (data.SPHardwareDataType ?? [])[0] ?? {};
@@ -82,6 +97,9 @@ export async function getBiosInfo() {
   };
 }
 
+/**
+ * Collect macOS GPU controllers and displays from `system_profiler SPDisplaysDataType`.
+ */
 export async function getGpuInfo() {
   const data = await profiler("SPDisplaysDataType");
   const items = /** @type {Array<Record<string, unknown>>} */ (data.SPDisplaysDataType ?? []);
@@ -140,6 +158,9 @@ export function parseMacOsDf(text) {
   return filesystems;
 }
 
+/**
+ * Collect macOS storage layout (`SPStorageDataType`) and filesystem capacities (`df -kP` / `statfs`).
+ */
 export async function getDiskInfo() {
   /** @type {Array<Record<string, unknown>>} */
   let layout = [];
@@ -191,20 +212,32 @@ export async function getDiskInfo() {
   return { layout, filesystems };
 }
 
+/**
+ * Collect local network interfaces via `node:os`.
+ */
 export async function getNetworkInfo() {
   return getNetworkInterfacesFromOs();
 }
 
+/**
+ * Enumerate USB devices via `system_profiler SPUSBDataType`.
+ */
 export async function getUsbDevices() {
   const data = await profiler("SPUSBDataType");
   return /** @type {Array<Record<string, unknown>>} */ (data.SPUSBDataType ?? []);
 }
 
+/**
+ * Enumerate PCI devices via `system_profiler SPPCIDataType`.
+ */
 export async function getPciDevices() {
   const data = await profiler("SPPCIDataType");
   return /** @type {Array<Record<string, unknown>>} */ (data.SPPCIDataType ?? []);
 }
 
+/**
+ * List installed applications via `system_profiler SPApplicationsDataType`.
+ */
 export async function getInstalledSoftware() {
   const data = await profiler("SPApplicationsDataType");
   const apps = /** @type {Array<Record<string, unknown>>} */ (data.SPApplicationsDataType ?? []);
@@ -215,10 +248,16 @@ export async function getInstalledSoftware() {
   }));
 }
 
+/**
+ * Reject honestly on macOS where CPU temperature requires elevated tooling.
+ */
 export async function getCpuTemperature() {
   throw new Error("CPU temperature requires privileged sensors or vendor tooling on macOS.");
 }
 
+/**
+ * Reject honestly on macOS where native disk I/O counters are not exposed via built-ins.
+ */
 export async function getDiskIO() {
   throw new Error("Disk I/O counters are not exposed directly without extra macOS tooling.");
 }
@@ -252,6 +291,9 @@ export function parseMacOsNetstatStats(out) {
   return stats;
 }
 
+/**
+ * Parse per-interface rx/tx byte counters via `netstat -ibn` and attach per-second rates.
+ */
 export async function getNetworkStats() {
   const out = await runCommand("netstat", ["-ibn"]);
   return enrichNetworkStatsWithRates(parseMacOsNetstatStats(out));
@@ -307,11 +349,17 @@ export function parseMacOsPmsetBattery(text) {
   };
 }
 
+/**
+ * Collect battery and AC power status via `pmset -g batt`.
+ */
 export async function getBatteryInfo() {
   const out = await runCommand("pmset", ["-g", "batt"]);
   return parseMacOsPmsetBattery(out);
 }
 
+/**
+ * List running processes on macOS via `ps`.
+ */
 export async function getProcesses() {
   const out = await runCommand("ps", ["-axo", "pid=,ppid=,pcpu=,pmem=,rss=,state=,user=,comm="]);
   return parsePsProcesses(out);

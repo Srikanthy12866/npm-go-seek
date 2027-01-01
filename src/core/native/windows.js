@@ -27,6 +27,9 @@ async function runPowerShellJson(script, timeout = 20_000) {
   return JSON.parse(trimmed);
 }
 
+/**
+ * Collect Windows OS caption, version, build, and serial via PowerShell CIM.
+ */
 export async function getSystemInfo() {
   const base = getSystemFromOs();
   try {
@@ -48,6 +51,9 @@ export async function getSystemInfo() {
   }
 }
 
+/**
+ * Collect Windows CPU details via `Win32_Processor` CIM query.
+ */
 export async function getCpuInfo() {
   const base = getCpuFromOs();
   try {
@@ -80,10 +86,16 @@ export async function getCpuInfo() {
   }
 }
 
+/**
+ * Collect Windows memory metrics via `node:os`.
+ */
 export async function getMemoryInfo() {
   return getMemoryFromOs();
 }
 
+/**
+ * Collect motherboard manufacturer, model, version, and serial via `Win32_BaseBoard`.
+ */
 export async function getMotherboardInfo() {
   const raw = /** @type {Record<string, unknown> | null} */ (
     await runPowerShellJson(
@@ -99,6 +111,9 @@ export async function getMotherboardInfo() {
   };
 }
 
+/**
+ * Collect BIOS/UEFI vendor, version, release date, and serial via `Win32_BIOS`.
+ */
 export async function getBiosInfo() {
   const raw = /** @type {Record<string, unknown> | null} */ (
     await runPowerShellJson(
@@ -113,6 +128,9 @@ export async function getBiosInfo() {
   };
 }
 
+/**
+ * Collect Windows graphics controllers and monitor displays via CIM.
+ */
 export async function getGpuInfo() {
   const raw = toArray(
     /** @type {Record<string, unknown> | Record<string, unknown>[] | null} */ (
@@ -141,6 +159,9 @@ export async function getGpuInfo() {
   return { controllers, displays };
 }
 
+/**
+ * Collect physical disks (`Win32_DiskDrive`) and logical drives (`Win32_LogicalDisk`).
+ */
 export async function getDiskInfo() {
   const [layoutRaw, fsRaw] = await Promise.all([
     runPowerShellJson(
@@ -180,10 +201,16 @@ export async function getDiskInfo() {
   return { layout, filesystems };
 }
 
+/**
+ * Collect local network interfaces via `node:os`.
+ */
 export async function getNetworkInfo() {
   return getNetworkInterfacesFromOs();
 }
 
+/**
+ * Enumerate present USB devices via `Get-PnpDevice -Class USB`.
+ */
 export async function getUsbDevices() {
   const raw = toArray(
     /** @type {Record<string, unknown> | Record<string, unknown>[] | null} */ (
@@ -201,6 +228,9 @@ export async function getUsbDevices() {
   }));
 }
 
+/**
+ * Enumerate present PCI/PCIe devices via `Get-PnpDevice`.
+ */
 export async function getPciDevices() {
   const raw = toArray(
     /** @type {Record<string, unknown> | Record<string, unknown>[] | null} */ (
@@ -217,6 +247,9 @@ export async function getPciDevices() {
   }));
 }
 
+/**
+ * Read installed applications from Windows Uninstall registry keys.
+ */
 export async function getInstalledSoftware() {
   const script = [
     "$paths = @(",
@@ -241,6 +274,9 @@ export async function getInstalledSoftware() {
   }));
 }
 
+/**
+ * Read ACPI thermal zone temperatures in Celsius via `root/WMI`.
+ */
 export async function getCpuTemperature() {
   const raw = toArray(
     /** @type {Record<string, unknown> | Record<string, unknown>[] | null} */ (
@@ -263,6 +299,9 @@ export async function getCpuTemperature() {
   };
 }
 
+/**
+ * Read Windows disk I/O throughput metrics via `Win32_PerfFormattedData_PerfDisk_PhysicalDisk`.
+ */
 export async function getDiskIO() {
   const raw = /** @type {Record<string, unknown> | null} */ (
     await runPowerShellJson(
@@ -281,6 +320,9 @@ export async function getDiskIO() {
   };
 }
 
+/**
+ * Read per-adapter rx/tx byte counters via `Get-NetAdapterStatistics` and attach per-second rates.
+ */
 export async function getNetworkStats() {
   const raw = toArray(
     /** @type {Record<string, unknown> | Record<string, unknown>[] | null} */ (
@@ -368,6 +410,9 @@ export function parseWindowsBattery(raw) {
   };
 }
 
+/**
+ * Collect Windows battery status and charge percentage via `Win32_Battery`.
+ */
 export async function getBatteryInfo() {
   const raw = await runPowerShellJson(
     "Get-CimInstance -ClassName Win32_Battery -ErrorAction SilentlyContinue | Select-Object Name, BatteryStatus, EstimatedChargeRemaining, DesignCapacity, FullChargeCapacity, DesignVoltage"
@@ -400,6 +445,9 @@ export function parseWindowsProcesses(raw, totalMemBytes = os.totalmem()) {
   });
 }
 
+/**
+ * List running Windows processes via `Get-Process`.
+ */
 export async function getProcesses() {
   const raw = await runPowerShellJson(
     "Get-Process -ErrorAction SilentlyContinue | Select-Object Id, ProcessName, CPU, WorkingSet64"

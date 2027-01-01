@@ -444,6 +444,19 @@ export interface GoSeek {
   clearElevatedCache(): void;
   getMetrics(): Promise<Record<string, unknown>>;
   getCapabilities(): Promise<Record<string, unknown>>;
+  runHealthCheck(options?: HealthCheckOptions): Promise<HealthCheckReport>;
+  doctor(options?: HealthCheckOptions): Promise<HealthCheckReport>;
+  getServices(options?: ServiceQueryOptions): Promise<ServiceEntry[]>;
+  getRuntimeVersions(options?: RuntimeVersionsOptions): Promise<RuntimeVersionsResult>;
+  diffSnapshots(before: Record<string, unknown>, after: Record<string, unknown>, options?: DiffSnapshotsOptions): SnapshotDiffResult;
+  getAudioAndDisplays(): Promise<AudioAndDisplaysResult>;
+  getMonitors(): Promise<MonitorsResult>;
+  exportReport(snapshot: Record<string, unknown>, options?: ExportReportOptions): string;
+  getDetailedProcesses(options?: DetailedProcessQueryOptions): Promise<DetailedProcessEntry[]>;
+  getRunningApplications(options?: Omit<DetailedProcessQueryOptions, "type">): Promise<DetailedProcessEntry[]>;
+  getBackgroundProcesses(options?: Omit<DetailedProcessQueryOptions, "type">): Promise<DetailedProcessEntry[]>;
+  detectProcessChanges(before: DetailedProcessEntry[], after: DetailedProcessEntry[]): ProcessChangeReport;
+  startProcessMonitoring(options?: ProcessMonitorOptions): ProcessMonitor;
   startMonitoring(options?: MonitoringOptions): GoSeekMonitor;
   stopMonitoring(): void;
   dispose(): void;
@@ -515,3 +528,210 @@ export function getFirewallRules(): Promise<Record<string, unknown>>;
 export function getProxyConfig(): Promise<ProxyConfig>;
 export function getVpnInterfaces(): Promise<VpnInfo>;
 export function getAdvancedNetworkInfo(options?: AdvancedNetworkOptions): Promise<AdvancedNetworkInfoResult>;
+
+export interface HealthCheckOptions {
+  maxMemoryPercent?: number;
+  maxDiskPercent?: number;
+  minBatteryPercent?: number;
+  minTlsDays?: number;
+  dnsHosts?: readonly string[];
+  httpUrls?: readonly string[];
+  tcpTargets?: ReadonlyArray<{ host: string; port: number }>;
+  tlsHosts?: ReadonlyArray<string | { host: string; port?: number }>;
+  timeout?: number;
+}
+
+export interface HealthCheckEntry {
+  name: string;
+  status: "pass" | "warn" | "fail";
+  detail: string;
+  value?: unknown;
+}
+
+export interface HealthCheckReport {
+  healthy: boolean;
+  status: "pass" | "warn" | "fail";
+  summary: {
+    total: number;
+    passed: number;
+    warnings: number;
+    failed: number;
+  };
+  checks: HealthCheckEntry[];
+  metadata: {
+    platform: string;
+    runtime: string;
+    checkedAt: string;
+  };
+}
+
+export interface ServiceQueryOptions {
+  state?: "all" | "running" | "stopped" | "failed";
+  search?: string;
+  limit?: number;
+}
+
+export interface ServiceEntry {
+  name: string;
+  displayName: string;
+  status: string;
+  loadState?: string;
+  subState?: string;
+  description?: string;
+  pid?: number | null;
+  lastExitStatus?: number | null;
+  startType?: string;
+}
+
+export interface RuntimeToolSpec {
+  id: string;
+  label?: string;
+  command: string;
+  args?: string[];
+}
+
+export interface RuntimeVersionsOptions {
+  tools?: readonly RuntimeToolSpec[];
+  timeout?: number;
+}
+
+export interface RuntimeEntry {
+  label: string;
+  command: string;
+  available: boolean;
+  version: string | null;
+  raw?: string;
+}
+
+export interface RuntimeVersionsResult {
+  runtimes: Record<string, RuntimeEntry>;
+  installedCount: number;
+  totalChecked: number;
+  metadata: { collectedAt: string };
+}
+
+export interface DiffSnapshotsOptions {
+  ignoreKeys?: readonly string[];
+}
+
+export interface SnapshotFieldChange {
+  path: string;
+  type: "added" | "removed" | "changed";
+  before?: unknown;
+  after?: unknown;
+  delta?: number;
+}
+
+export interface SnapshotDiffResult {
+  changed: boolean;
+  totalChanges: number;
+  changedSections: string[];
+  sections: Record<string, { status: "added" | "removed" | "changed"; changes: SnapshotFieldChange[] }>;
+  metadata: { comparedAt: string };
+}
+
+export interface AudioAndDisplaysResult {
+  displays: Array<Record<string, unknown>>;
+  audio: Array<Record<string, unknown>>;
+  metadata: {
+    platform: string;
+    collectedAt: string;
+  };
+}
+
+export interface MonitorsResult {
+  count: number;
+  displays: Array<Record<string, unknown>>;
+  metadata: {
+    platform: string;
+    collectedAt: string;
+  };
+}
+
+export interface ExportReportOptions {
+  format?: "markdown" | "md" | "html" | "csv" | "json";
+  title?: string;
+  redact?: boolean;
+}
+
+export const DEFAULT_RUNTIMES: readonly RuntimeToolSpec[];
+export function runHealthCheck(options?: HealthCheckOptions): Promise<HealthCheckReport>;
+export function doctor(options?: HealthCheckOptions): Promise<HealthCheckReport>;
+export function getServices(options?: ServiceQueryOptions): Promise<ServiceEntry[]>;
+export function getRuntimeVersions(options?: RuntimeVersionsOptions): Promise<RuntimeVersionsResult>;
+export function diffSnapshots(before: Record<string, unknown>, after: Record<string, unknown>, options?: DiffSnapshotsOptions): SnapshotDiffResult;
+export function getAudioAndDisplays(): Promise<AudioAndDisplaysResult>;
+export function getMonitors(): Promise<MonitorsResult>;
+export function exportReport(snapshot: Record<string, unknown>, options?: ExportReportOptions): string;
+
+export interface DetailedProcessEntry {
+  pid: number;
+  ppid: number | null;
+  name: string;
+  executablePath: string | null;
+  commandLine: string | null;
+  args: string[];
+  user: string | null;
+  cpuPercent: number;
+  memPercent: number;
+  memoryBytes: number;
+  startTime: string | null;
+  status: "running" | "sleeping" | "stopped" | "zombie" | "idle" | "unknown";
+  state: string;
+  cwd: string | null;
+  hasWindow: boolean;
+  isApplication: boolean;
+  accessError: string | null;
+}
+
+export interface DetailedProcessQueryOptions {
+  type?: "all" | "apps" | "background";
+  name?: string;
+  search?: string;
+  pid?: number;
+  pids?: readonly number[];
+  sortBy?: "cpu" | "memory" | "pid" | "name";
+  limit?: number;
+  includeCwd?: boolean;
+}
+
+export interface ProcessChangeReport {
+  changed: boolean;
+  started: DetailedProcessEntry[];
+  stopped: DetailedProcessEntry[];
+  statusChanged: Array<{
+    pid: number;
+    name: string;
+    beforeStatus: unknown;
+    afterStatus: unknown;
+    cpuDelta: number;
+    memoryDeltaBytes: number;
+  }>;
+  summary: {
+    startedCount: number;
+    stoppedCount: number;
+    statusChangedCount: number;
+  };
+  metadata: { comparedAt: string };
+}
+
+export interface ProcessMonitorOptions extends DetailedProcessQueryOptions {
+  interval?: number;
+}
+
+export interface ProcessMonitor extends EventEmitter {
+  readonly running: boolean;
+  start(): this;
+  stop(): this;
+  dispose(): void;
+}
+
+export function splitCommandLine(commandLine: string): string[];
+export function normalizeProcessStatus(rawState: string): DetailedProcessEntry["status"];
+export function isApplicationProcess(proc: Record<string, unknown>): boolean;
+export function filterProcesses(list: DetailedProcessEntry[], options?: DetailedProcessQueryOptions): DetailedProcessEntry[];
+export function getDetailedProcesses(options?: DetailedProcessQueryOptions): Promise<DetailedProcessEntry[]>;
+export function getRunningApplications(options?: Omit<DetailedProcessQueryOptions, "type">): Promise<DetailedProcessEntry[]>;
+export function getBackgroundProcesses(options?: Omit<DetailedProcessQueryOptions, "type">): Promise<DetailedProcessEntry[]>;
+export function detectProcessChanges(before: DetailedProcessEntry[], after: DetailedProcessEntry[]): ProcessChangeReport;
+export function createProcessMonitor(options?: ProcessMonitorOptions): ProcessMonitor;

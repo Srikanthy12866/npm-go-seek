@@ -75,15 +75,9 @@
     "CHANGELOG.md"
   ],
   "scripts": {
-    "build": "tsc -p jsconfig.json",
-    "typecheck": "tsc -p jsconfig.json",
     "test": "node --test",
     "test:watch": "node --test --watch",
-    "prepublishOnly": "npm test && npm run build"
-  },
-  "devDependencies": {
-    "@types/node": "^22.0.0",
-    "typescript": "^5.7.0"
+    "prepublishOnly": "npm test"
   },
   "repository": {
     "type": "git",

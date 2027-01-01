@@ -110,6 +110,9 @@ export function setMonitorDepsForTesting(overrides) {
       }
     }
 
+    /**
+     * Collect one metrics sample, emit `metrics`, and evaluate alert thresholds.
+     */
     async function tick() {
       if (!running || inFlight) return;
       inFlight = true;
@@ -126,6 +129,9 @@ export function setMonitorDepsForTesting(overrides) {
       }
     }
 
+    /**
+     * Start periodic metrics polling and emit `started`.
+     */
     function start() {
       if (running) return monitor;
       running = true;
@@ -136,6 +142,9 @@ export function setMonitorDepsForTesting(overrides) {
       return monitor;
     }
 
+    /**
+     * Stop periodic polling, reset alert cooldowns, and emit `stopped` if active.
+     */
     function stop() {
       if (timer) clearInterval(timer);
       timer = undefined;
@@ -146,6 +155,9 @@ export function setMonitorDepsForTesting(overrides) {
       return monitor;
     }
 
+    /**
+     * Stop polling and remove all registered event listeners.
+     */
     function dispose() {
       stop();
       emitter.removeAllListeners();
